@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 
 use slint::ComponentHandle;
 
-use super::{model, rgb};
+use super::{bird, model, rgb};
 use crate::i18n::tx;
 use crate::scan::{self, Method, Progress, ScanError};
 use crate::sunburst::{self, Hit};
@@ -218,6 +218,7 @@ fn start_scan(app: &AppWindow, target: PathBuf) {
     let g = app.global::<Space>();
     g.set_state(1);
     g.set_message("".into());
+    bird::quiet(app, bird::SPACE);
     g.set_selected(-1);
     g.set_scan_target(target.display().to_string().into());
     g.set_scan_files("0".into());
@@ -273,6 +274,7 @@ fn start_scan(app: &AppWindow, target: PathBuf) {
                 Err(ScanError::Cancelled) => g.set_state(0),
                 Err(ScanError::Io(e)) => {
                     g.set_state(0);
+                    bird::flutter(&app, bird::SPACE);
                     g.set_message_kind(3);
                     g.set_message(format!("{} {e}", tx("Could not analyze:", "No se pudo analizar:")).into());
                 }
@@ -283,7 +285,11 @@ fn start_scan(app: &AppWindow, target: PathBuf) {
 
 fn update_summary(app: &AppWindow) {
     let g = app.global::<Space>();
-    let (method, seconds, files) = with(|s| (s.method, s.seconds, s.tree.as_ref().map_or(0, |t| t.files(t.root()))));
+    let (method, seconds, files, total) = with(|s| {
+        let t = s.tree.as_ref();
+        (s.method, s.seconds, t.map_or(0, |t| t.files(t.root())), t.map_or(0, |t| t.size(t.root())))
+    });
+    g.set_total(fmt::size(total).into());
     let fast = method == Some(Method::Mft);
     g.set_fast_method(fast);
     g.set_method(if fast { tx("Fast scan (MFT)", "Análisis rápido (MFT)") } else { tx("Standard scan", "Análisis normal") }.into());
@@ -436,11 +442,16 @@ fn go_up(app: &AppWindow) {
 
 fn trash(app: &AppWindow, id: u32) {
     let Some((path, size)) = with(|s| s.tree.as_ref().map(|t| (t.path(id), t.size(id)))) else { return };
+    app.global::<Space>().set_trashing(true);
+    app.global::<Space>().set_message("".into());
+    bird::chew(app);
     let w = app.as_weak();
     std::thread::spawn(move || {
         let result = sys::recycle(std::slice::from_ref(&path));
         let _ = w.upgrade_in_event_loop(move |app| {
             let g = app.global::<Space>();
+            g.set_trashing(false);
+            bird::swallow(&app, bird::SPACE, result.is_ok().then(|| bird::ate(&fmt::size(size))));
             match result {
                 Ok(()) => {
                     let focus = with(|s| {
@@ -451,6 +462,7 @@ fn trash(app: &AppWindow, id: u32) {
                     if let Some(f) = focus {
                         set_focus(&app, f);
                     }
+                    update_summary(&app);
                     g.set_message_kind(1);
                     g.set_message(
                         format!(

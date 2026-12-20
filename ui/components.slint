@@ -1,6 +1,5 @@
 // Reusable building blocks in the style of Windows 11.
 
-import { Button } from "std-widgets.slint";
 import { Theme, Icons } from "theme.slint";
 
 export component Icon inherits Image {
@@ -14,8 +13,78 @@ export component Icon inherits Image {
 export component Card inherits Rectangle {
     background: Theme.card;
     border-radius: Theme.radius;
-    border-width: 1px;
-    border-color: Theme.stroke;
+}
+
+/// Main action of a page, like "Buscar" in GZ Downloader: ink with white text
+/// (lilac with ink text in dark mode, where ink would disappear).
+export component PrimaryButton inherits Rectangle {
+    in property <string> text;
+    in property <image> icon;
+    in property <bool> enabled: true;
+    in property <bool> soft;
+    callback clicked;
+    property <color> fill: root.soft ? Theme.soft : Theme.dark ? Theme.lilac : Theme.ink;
+    property <color> ink: !root.enabled ? Theme.text3 : root.soft ? Theme.text : Theme.dark ? Theme.ink : #ffffff;
+    min-height: 36px;
+    min-width: 80px;
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
+    border-radius: 10px;
+    background: !root.enabled ? Theme.neutral-bg
+        : touch.pressed ? (root.soft ? Theme.soft-hover.darker(6%) : Theme.dark ? Theme.lilac.darker(14%) : #34504a)
+        : touch.has-hover ? (root.soft ? Theme.soft-hover : Theme.dark ? Theme.lilac.darker(7%) : #28423a)
+        : root.fill;
+    animate background { duration: 140ms; easing: ease; }
+    border-width: focus.has-focus ? 2px : 0;
+    border-color: Theme.accent;
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { if root.enabled { root.clicked(); } }
+
+    HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 14px;
+        spacing: 8px;
+        alignment: center;
+        if root.icon.width > 0: Icon {
+            source: root.icon;
+            width: 16px;
+            height: 16px;
+            tint: root.ink;
+            cross-axis-self-alignment: center;
+        }
+        Text {
+            text: root.text;
+            color: root.ink;
+            font-size: 15px;
+            font-weight: 600;
+            vertical-alignment: center;
+        }
+    }
+    focus := FocusScope {
+        enabled: root.enabled;
+        focus-on-click: false;
+        key-pressed(e) => {
+            if e.text == Key.Return || e.text == " " {
+                root.clicked();
+                return accept;
+            }
+            return reject;
+        }
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+/// Any other button, like the quiet ones of the flock: soft lilac, no border.
+/// Same API as the std Button the pages used.
+export component SoftButton inherits PrimaryButton {
+    in property <bool> colorize-icon;
+    soft: true;
 }
 
 export component PageHeader inherits VerticalLayout {
@@ -36,26 +105,19 @@ export component PageHeader inherits VerticalLayout {
     }
 }
 
+/// A tab in the ink sidebar: the selected one is a lilac pill with ink text.
 export component NavItem inherits Rectangle {
     in property <image> icon;
     in property <string> label;
     in property <bool> selected;
     callback clicked;
-    height: 40px;
-    border-radius: 6px;
-    background: root.selected ? Theme.subtle-hover : touch.has-hover ? Theme.subtle : transparent;
+    height: 42px;
+    border-radius: 10px;
+    background: root.selected ? Theme.lilac : touch.has-hover ? Theme.side-hover : transparent;
+    animate background { duration: 140ms; easing: ease; }
     accessible-role: tab;
     accessible-label: root.label;
     accessible-action-default => { root.clicked(); }
-
-    Rectangle {
-        x: 0;
-        width: 3px;
-        height: root.selected ? 16px : 0;
-        border-radius: 1.5px;
-        background: Theme.accent;
-        animate height { duration: 150ms; easing: ease-out; }
-    }
 
     HorizontalLayout {
         padding-left: 14px;
@@ -67,14 +129,14 @@ export component NavItem inherits Rectangle {
             cross-axis-self-alignment: center;
             width: 18px;
             height: 18px;
-            tint: root.selected ? Theme.accent : Theme.text;
+            tint: root.selected ? Theme.ink : Theme.side-text;
         }
         Text {
             text: root.label;
             vertical-alignment: center;
-            font-size: 14px;
-            font-weight: root.selected ? 600 : 400;
-            color: Theme.text;
+            font-size: 16px;
+            font-weight: 600;
+            color: root.selected ? Theme.ink : Theme.side-text;
         }
     }
 
@@ -268,13 +330,12 @@ export component Dialog inherits Rectangle {
                 padding-top: 10px;
                 spacing: 8px;
                 alignment: end;
-                if root.cancel-text != "": Button {
+                if root.cancel-text != "": SoftButton {
                     text: root.cancel-text;
                     clicked => { root.cancelled(); }
                 }
-                Button {
+                PrimaryButton {
                     text: root.confirm-text;
-                    primary: true;
                     clicked => { root.confirmed(); }
                 }
             }
@@ -350,6 +411,121 @@ export component SearchBox inherits Rectangle {
                 color: Theme.text3;
                 vertical-alignment: center;
                 height: 100%;
+            }
+        }
+    }
+}
+
+
+/// Checkbox in the flock's colours (the std one follows the Windows accent):
+/// ink box with a white tick, lilac with an ink tick in dark mode.
+export component Tick inherits Rectangle {
+    in-out property <bool> checked;
+    in property <bool> enabled: true;
+    callback toggled;
+    property <color> on: Theme.dark ? Theme.lilac : Theme.ink;
+    width: 24px;
+    height: 24px;
+    accessible-role: checkbox;
+    accessible-checkable: true;
+    accessible-checked: root.checked;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { touch.flip(); }
+    box := Rectangle {
+        width: 20px;
+        height: 20px;
+        border-radius: 6px;
+        background: root.checked ? root.on : Theme.card;
+        border-width: root.checked ? 0 : 2px;
+        border-color: touch.has-hover ? Theme.text2 : Theme.text3;
+        opacity: root.enabled ? 1 : 0.45;
+        animate background { duration: 120ms; easing: ease; }
+        if root.checked: Path {
+            width: 14px;
+            height: 14px;
+            viewbox-width: 24;
+            viewbox-height: 24;
+            commands: "M5 12.5 10 17.5 19 7";
+            stroke: Theme.dark ? Theme.ink : #ffffff;
+            stroke-width: 2.6px;
+            stroke-line-cap: round;
+            fill: transparent;
+        }
+    }
+    Rectangle {
+        border-radius: 8px;
+        border-width: focus.has-focus ? 2px : 0;
+        border-color: Theme.accent;
+    }
+    focus := FocusScope {
+        enabled: root.enabled;
+        focus-on-click: false;
+        key-pressed(e) => {
+            if e.text == " " {
+                touch.flip();
+                return accept;
+            }
+            return reject;
+        }
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => { self.flip(); }
+        function flip() {
+            if root.enabled {
+                root.checked = !root.checked;
+                root.toggled();
+            }
+        }
+    }
+}
+
+/// On/off switch in the flock's colours.
+export component Toggle inherits Rectangle {
+    in-out property <bool> checked;
+    in property <bool> enabled: true;
+    callback toggled;
+    width: 44px;
+    height: 24px;
+    border-radius: 12px;
+    background: root.checked ? (Theme.dark ? Theme.lilac : Theme.ink) : Theme.soft;
+    border-width: focus.has-focus ? 2px : 0;
+    border-color: Theme.accent;
+    opacity: root.enabled ? 1 : 0.45;
+    animate background { duration: 140ms; easing: ease; }
+    accessible-role: switch;
+    accessible-checkable: true;
+    accessible-checked: root.checked;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { touch.flip(); }
+    Rectangle {
+        x: root.checked ? root.width - self.width - 4px : 4px;
+        width: 16px;
+        height: 16px;
+        border-radius: 8px;
+        background: root.checked ? (Theme.dark ? Theme.ink : #ffffff) : Theme.text2;
+        animate x { duration: 180ms; easing: cubic-bezier(0.23, 1, 0.32, 1); }
+    }
+    focus := FocusScope {
+        enabled: root.enabled;
+        focus-on-click: false;
+        key-pressed(e) => {
+            if e.text == " " {
+                touch.flip();
+                return accept;
+            }
+            return reject;
+        }
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => { self.flip(); }
+        function flip() {
+            if root.enabled {
+                root.checked = !root.checked;
+                root.toggled();
             }
         }
     }

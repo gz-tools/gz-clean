@@ -51,6 +51,10 @@ export global Space {
     in property <string> message;
     in property <int> message-kind;
     in property <bool> admin;
+    // Size of the whole scan, for the bird ("There's 412 GB here").
+    in property <string> total;
+    // Moving something to the Recycle Bin right now.
+    in property <bool> trashing;
 
     callback refresh-drives();
     callback scan-drive(string);
@@ -87,6 +91,8 @@ export global Clean {
     in property <int> state;
     in property <string> total;
     in property <bool> can-clean;
+    // Row being cleaned right now (-1 = none): the bird walks to it.
+    in property <int> current: -1;
     in property <string> message;
     in property <int> message-kind;
     callback analyze();
@@ -145,6 +151,8 @@ export global Programs {
     in property <string> message;
     in property <int> message-kind;
     in property <bool> ask-no-restore;
+    in property <bool> restoring;
+    in property <string> leftovers-size;
     in property <string> no-restore-reason;
 
     callback refresh();
@@ -209,6 +217,8 @@ export global Dupes {
     in property <[DupeRow]> rows;
     in property <string> summary;
     in property <string> selected-summary;
+    // Space the duplicates waste, for the bird ("I smell 1.8 GB of repeats").
+    in property <string> wasted;
     in property <int> selected-count;
     in property <string> message;
     in property <int> message-kind;

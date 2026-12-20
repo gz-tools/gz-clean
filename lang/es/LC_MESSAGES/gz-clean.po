@@ -22,8 +22,86 @@ msgstr "Duplicados"
 msgid "Settings"
 msgstr "Ajustes"
 
+msgid "Analyzing {}"
+msgstr "Analizando {}"
+
+msgid "See what is taking up space on your computer."
+msgstr "Descubre qué ocupa espacio en tu ordenador."
+
 msgid "Free up space safely. Nothing important is deleted: your documents, photos and passwords are not touched."
 msgstr "Libera espacio de forma segura. No se borra nada importante: tus documentos, fotos y contraseñas no se tocan."
+
+msgid "Programs that open by themselves when you turn on your computer. Turning them off makes Windows start faster. Nothing is uninstalled."
+msgstr "Programas que se abren solos al encender el ordenador. Desactivarlos hace que Windows arranque más rápido. No se desinstala nada."
+
+msgid "Find identical files and keep just one copy. Program and Windows folders are never searched."
+msgstr "Encuentra archivos idénticos y quédate con una sola copia. Nunca se buscan en las carpetas de programas ni de Windows."
+
+msgid "Which drive shall I sniff?"
+msgstr "¿Qué disco olfateo?"
+
+msgid "Sniffing the drive…"
+msgstr "Olfateando el disco…"
+
+msgid "Yum…"
+msgstr "Ñam…"
+
+msgid "There's {} here. What shall I eat?"
+msgstr "Aquí hay {}. ¿Qué me como?"
+
+msgid "Anything left over here?"
+msgstr "¿Sobra algo por aquí?"
+
+msgid "Sniffing for leftovers…"
+msgstr "Olfateando restos…"
+
+msgid "I smell {} of leftovers"
+msgstr "Huelo {} de restos"
+
+msgid "Not a crumb left here"
+msgstr "Aquí no queda ni una miga"
+
+msgid "Sniffing out programs…"
+msgstr "Olfateando programas…"
+
+msgid "No backup this time?"
+msgstr "¿Sin copia esta vez?"
+
+msgid "First, a backup just in case"
+msgstr "Antes, una copia por si acaso"
+
+msgid "Yum… ({} of {})"
+msgstr "Ñam… ({} de {})"
+
+msgid "Shall I eat this one?"
+msgstr "¿Me como este?"
+
+msgid "Shall I eat these {}?"
+msgstr "¿Me como estos {}?"
+
+msgid "Which program don't you use anymore?"
+msgstr "¿Qué programa ya no usas?"
+
+msgid "Sniffing…"
+msgstr "Olfateando…"
+
+msgid "Who gets up early with Windows?"
+msgstr "¿Quién madruga con Windows?"
+
+msgid "Sniffing for repeats…"
+msgstr "Olfateando repetidos…"
+
+msgid "I smell {} of repeats"
+msgstr "Huelo {} repetidos"
+
+msgid "Nothing repeated here"
+msgstr "Aquí no hay nada repetido"
+
+msgid "Shall we look for repeats?"
+msgstr "¿Buscamos repetidos?"
+
+msgid "You're the boss here"
+msgstr "Aquí mandas tú"
 
 msgid "Analyze to see how much space you can free."
 msgstr "Analiza para ver cuánto espacio puedes liberar."
@@ -57,9 +135,6 @@ msgstr "Cancelar"
 
 msgid "Show in Explorer"
 msgstr "Mostrar en el Explorador"
-
-msgid "Find identical files and keep just one copy. Program and Windows folders are never searched."
-msgstr "Encuentra archivos idénticos y quédate con una sola copia. Nunca se buscan en las carpetas de programas ni de Windows."
 
 msgid "Search in"
 msgstr "Buscar en"
@@ -127,9 +202,6 @@ msgstr "Probable"
 msgid "Check first"
 msgstr "Revisar"
 
-msgid "Refresh"
-msgstr "Actualizar"
-
 msgid "Search programs"
 msgstr "Buscar programas"
 
@@ -150,6 +222,9 @@ msgstr "Ordenar por tamaño"
 
 msgid "Sort by date"
 msgstr "Ordenar por fecha"
+
+msgid "Refresh"
+msgstr "Actualizar"
 
 msgid "Looking for installed programs…"
 msgstr "Buscando programas instalados…"
@@ -253,14 +328,11 @@ msgstr "Funcionando como administrador."
 msgid "Not running as administrator: fast scans and some uninstalls are not available."
 msgstr "No funciona como administrador: el análisis rápido y algunas desinstalaciones no están disponibles."
 
-msgid "Icons by Lucide (ISC license)."
-msgstr "Iconos de Lucide (licencia ISC)."
+msgid "Icons by Lucide (ISC license). Gabarito font (OFL license)."
+msgstr "Iconos de Lucide (licencia ISC). Tipografía Gabarito (licencia OFL)."
 
 msgid "Fast scan"
 msgstr "Análisis rápido"
-
-msgid "See what is taking up space on your computer."
-msgstr "Descubre qué ocupa espacio en tu ordenador."
 
 msgid "gz-clean is not running as administrator. Scans will work, but more slowly."
 msgstr "gz-clean no funciona como administrador. Los análisis funcionarán, pero más despacio."
@@ -270,9 +342,6 @@ msgstr "Analizar una sola carpeta"
 
 msgid "Choose folder…"
 msgstr "Elegir carpeta…"
-
-msgid "Analyzing {}"
-msgstr "Analizando {}"
 
 msgid "files"
 msgstr "archivos"
@@ -303,9 +372,6 @@ msgstr "¿Mover a la Papelera?"
 
 msgid "\"{}\" ({}) will be moved to the Recycle Bin. You can restore it from there if you change your mind."
 msgstr "\"{}\" ({}) se moverá a la Papelera. Puedes recuperarlo desde allí si cambias de idea."
-
-msgid "Programs that open by themselves when you turn on your computer. Turning them off makes Windows start faster. Nothing is uninstalled."
-msgstr "Programas que se abren solos al encender el ordenador. Desactivarlos hace que Windows arranque más rápido. No se desinstala nada."
 
 msgid "Nothing starts with Windows"
 msgstr "Nada se abre al iniciar Windows"

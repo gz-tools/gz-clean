@@ -4,7 +4,7 @@ use std::cell::RefCell;
 
 use slint::{ComponentHandle, Model};
 
-use super::{model, set_row};
+use super::{bird, model, set_row};
 use crate::cleaner::{self, Id, ALL};
 use crate::i18n::tx;
 use crate::{fmt, AppWindow, Clean, CleanItem};
@@ -96,6 +96,7 @@ pub fn analyze(app: &AppWindow) {
     }
     g.set_state(1);
     g.set_message("".into());
+    bird::quiet(app, bird::CLEAN);
     let items = g.get_items();
     for i in 0..items.row_count() {
         set_row(&items, i, |it| {
@@ -130,16 +131,24 @@ fn clean(app: &AppWindow) {
         return;
     }
     g.set_state(3);
-    let items = g.get_items();
-    for (i, _) in &selected {
-        set_row(&items, *i, |it| it.busy = true);
-    }
+    g.set_message("".into());
+    // The vulture hops from row to row and eats each one.
+    bird::forage(app, bird::CLEAN);
+    let count = selected.len();
     let w = app.as_weak();
     std::thread::spawn(move || {
         let mut freed = 0u64;
         for (i, id) in selected {
-            freed += cleaner::clean(id);
+            let started = std::time::Instant::now();
+            let _ = w.upgrade_in_event_loop(move |app| {
+                let g = app.global::<Clean>();
+                g.set_current(i as i32);
+                set_row(&g.get_items(), i, |it| it.busy = true);
+            });
+            let got = cleaner::clean(id);
+            freed += got;
             let left = cleaner::measure(id);
+            bird::pace(started, bird::HOP);
             let _ = w.upgrade_in_event_loop(move |app| {
                 with(|s| s.sizes[i] = Some(left));
                 set_row(&app.global::<Clean>().get_items(), i, |it| {
@@ -148,11 +157,16 @@ fn clean(app: &AppWindow) {
                     it.bytes = left as f32;
                 });
                 update_total(&app);
+                let morsel = if got > 0 { fmt::size(got) } else { String::new() };
+                bird::bite(&app, count, &morsel);
             });
+            bird::pace(std::time::Instant::now(), bird::PECK);
         }
         let _ = w.upgrade_in_event_loop(move |app| {
             let g = app.global::<Clean>();
+            g.set_current(-1);
             g.set_state(2);
+            bird::come_home(&app, bird::CLEAN, (freed > 0).then(|| bird::ate(&fmt::size(freed))));
             g.set_message_kind(1);
             g.set_message(
                 format!(

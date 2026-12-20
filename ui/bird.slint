@@ -1,0 +1,535 @@
+// The Egyptian vulture: gz-clean's mascot. It eats what is left over, the same
+// way gz-clean takes away the leftovers on your disk. Its crop is the Recycle
+// Bin: it swells with every bite and empties with a gulp.
+//
+// The drawing is the approved SVG (viewBox "30 82 462 362", facing right),
+// split in pieces so the lid, pupil, crop and whole body can move. Moods and
+// timings copy GZ Downloader's magpie: blink every 5.2 s, peck 340 ms, double
+// hop 2 × 460 ms, shiver 110 ms, breathe 2.6 s and the same ease-out curve,
+// cubic-bezier(0.23, 1, 0.32, 1).
+
+import { Theme } from "theme.slint";
+import { Space, Clean, Programs, Startup, Dupes } from "globals.slint";
+
+/// What the bird is doing, shared by the perch, the forager and Rust.
+export global Bird {
+    // Windows' "Animation effects" is off: nothing moves, everything just appears.
+    in property <bool> calm;
+    in property <bool> asleep;
+    // Pointer position in window coordinates, for the pupil.
+    in-out property <length> pointer-x: -1px;
+    in-out property <length> pointer-y: -1px;
+    // A sentence from Rust that overrides the page's own voice ("3.2 GB less!").
+    in property <string> quip;
+    in property <int> quip-page: -1;
+    // Nerves after an error.
+    in property <bool> nervous;
+    // Crop size: 1 is empty, about 1.6 is full.
+    in property <float> crop: 1;
+    // Each increment is one bite (a peck), and one double hop for cheers.
+    in property <int> bites;
+    in-out property <int> cheers;
+    // Walking from leftover to leftover (Clean, Programs). The target is the
+    // centre-left of the item being eaten, in window coordinates.
+    in property <bool> foraging;
+    in property <int> forage-page: -1;
+    in-out property <length> target-x;
+    in-out property <length> target-y;
+    in-out property <string> morsel;
+    // Something happened: the user moved, clicked or typed.
+    callback stirred();
+}
+
+/// cubic-bezier(0.23, 1, 0.32, 1) for t in 0..1 (a few Newton steps), and friends.
+export global Ease {
+    pure function bx(s: float) -> float {
+        return 3 * (1 - s) * (1 - s) * s * 0.23 + 3 * (1 - s) * s * s * 0.32 + s * s * s;
+    }
+    pure function dbx(s: float) -> float {
+        return 3 * (1 - s) * (1 - s) * 0.23 + 6 * (1 - s) * s * (0.32 - 0.23) + 3 * s * s * (1 - 0.32);
+    }
+    pure function step(t: float, s: float) -> float {
+        let x = self.bx(s);
+        let d = self.dbx(s);
+        return clamp(s - (x - t) / d, 0, 1);
+    }
+    pure public function out(t: float) -> float {
+        if t <= 0 { return 0; }
+        if t >= 1 { return 1; }
+        let s1 = self.step(t, t);
+        let s2 = self.step(t, s1);
+        let s3 = self.step(t, s2);
+        let s = self.step(t, s3);
+        return 3 * (1 - s) * (1 - s) * s + 3 * (1 - s) * s * s + s * s * s;
+    }
+    pure public function in-out(t: float) -> float {
+        return 0.5 - 0.5 * cos(clamp(t, 0, 1) * 180deg);
+    }
+    pure public function fract(v: float) -> float {
+        return v - floor(v);
+    }
+}
+
+/// The drawing, with all its moods. `width` sets the size.
+export component Alimoche inherits Rectangle {
+    in property <bool> calm: Bird.calm;
+    in property <bool> asleep;
+    in property <bool> sniffing;
+    in property <bool> munching;
+    in property <bool> walking;
+    in property <bool> nervous;
+    in property <bool> facing-left;
+    in property <float> crop: 1;
+    // One-shot counters: animate up by one per peck / blink, by two per cheer.
+    in property <int> pecks;
+    in property <int> cheers;
+
+    property <float> k: self.width / 462px;
+    height: self.width * 362 / 462;
+
+    // Animated counters; the fractional part is the progress of the gesture.
+    property <float> peck-p: root.pecks;
+    animate peck-p { duration: root.calm ? 0ms : 340ms; easing: linear; }
+    property <float> hop-p: root.cheers * 2;
+    animate hop-p { duration: root.calm ? 0ms : 920ms; easing: linear; }
+    property <int> blinks;
+    property <float> blink-p: root.blinks;
+    animate blink-p { duration: root.calm ? 0ms : 260ms; easing: linear; }
+    property <float> crop-shown: root.crop;
+    animate crop-shown { duration: root.calm ? 0ms : 240ms; easing: cubic-bezier(0.23, 1, 0.32, 1); }
+
+    // Loops read the clock only while they run, so an idle bird costs nothing.
+    property <float> loop-ms: (root.calm || !(root.sniffing || root.munching || root.walking || root.nervous || root.asleep)) ? 0 : animation-tick() / 1ms;
+
+    // peck: 0 → 19deg at 28 % → 0 at 55 %.
+    pure function peck-angle(p: float) -> float {
+        if p <= 0 || p >= 0.55 { return 0; }
+        if p < 0.28 { return 19 * Ease.out(p / 0.28); }
+        return 19 * (1 - Ease.out((p - 0.28) / 0.27));
+    }
+    // hop: up 34px and -5deg at 45 %, back down at 100 %.
+    pure function hop-amount(p: float) -> float {
+        if p <= 0 { return 0; }
+        if p < 0.45 { return Ease.out(p / 0.45); }
+        return 1 - Ease.out((p - 0.45) / 0.55);
+    }
+    // sniff (0.9 s): the head goes down in two little tugs and comes back.
+    pure function sniff-angle(ms: float) -> float {
+        let p = Ease.fract(ms / 900);
+        if p < 0.14 { return 7 * Ease.out(p / 0.14); }
+        if p < 0.24 { return 7 - 3 * Ease.out((p - 0.14) / 0.1); }
+        if p < 0.38 { return 4 + 5 * Ease.out((p - 0.24) / 0.14); }
+        if p < 0.72 { return 9 * (1 - Ease.out((p - 0.38) / 0.34)); }
+        return 0;
+    }
+    // shiver: 110 ms each way, linear: translateX(±5px) rotate(±2deg).
+    pure function shiver(ms: float) -> float {
+        let q = Ease.fract(ms / 220) * 2;
+        return q < 1 ? -1 + 2 * q : 3 - 2 * q;
+    }
+
+    property <float> peck: root.calm ? 0 : root.peck-angle(Ease.fract(root.peck-p))
+        + (root.munching ? root.peck-angle(Ease.fract(root.loop-ms / 620)) : 0);
+    property <float> hop: root.calm ? 0 : root.hop-amount(Ease.fract(root.hop-p));
+    property <float> sniff: root.sniffing && !root.calm ? root.sniff-angle(root.loop-ms) : 0;
+    property <float> shake: root.nervous && !root.calm ? root.shiver(root.loop-ms) : 0;
+    // walking: a little bounce and sway every 240 ms.
+    property <float> walk-phase: root.walking && !root.calm ? Ease.fract(root.loop-ms / 240) : 0;
+    property <float> breath: root.asleep && !root.calm ? Ease.in-out(1 - abs(Ease.fract(root.loop-ms / 5200) * 2 - 1)) : 0;
+
+    // lid: blink closes over 104 ms and opens over 156 ms (95 %–100 % of 5.2 s).
+    property <float> blink-q: Ease.fract(root.blink-p);
+    property <float> lid: root.asleep ? 2 : root.calm ? 0
+        : root.blink-q <= 0 ? 0 : root.blink-q < 0.4 ? 2 * (root.blink-q / 0.4) : 2 * (1 - (root.blink-q - 0.4) / 0.6);
+
+    Timer {
+        interval: 5.2s;
+        running: !root.calm && !root.asleep && root.visible;
+        triggered => { root.blinks += 1; }
+    }
+
+    // Pupil: follows the pointer, up to 9 units from the centre of the eye.
+    property <length> eye-x: self.absolute-position.x + (328 - 30) * root.k * 1px;
+    property <length> eye-y: self.absolute-position.y + (164 - 82) * root.k * 1px;
+    property <float> dx: Bird.pointer-x < 0 ? 0 : (root.facing-left ? -1 : 1) * (Bird.pointer-x - root.eye-x) / 1px;
+    property <float> dy: Bird.pointer-x < 0 ? 0 : (Bird.pointer-y - root.eye-y) / 1px;
+    property <float> dist: max(1, sqrt(root.dx * root.dx + root.dy * root.dy));
+    property <float> reach: min(1, root.dist / 120) * 9;
+
+    flip := Rectangle {
+        width: root.width;
+        height: root.height;
+        transform-origin: { x: self.width / 2, y: self.height / 2 };
+        transform-scale-x: root.facing-left ? -1 : 1;
+
+        body := Rectangle {
+            width: root.width;
+            height: root.height;
+            x: (5 * root.shake) * root.k * 1px;
+            y: (-34 * root.hop - 10 * sin(root.walk-phase * 180deg)) * root.k * 1px;
+            transform-origin: { x: (283 - 30) * root.k * 1px, y: (438 - 82) * root.k * 1px };
+            transform-rotation: (root.peck + root.sniff - 5 * root.hop + 2 * root.shake + 4 * sin(root.walk-phase * 360deg)) * 1deg;
+            transform-scale-y: 1 - 0.035 * root.breath;
+
+            // legs
+            Path {
+                width: root.width; height: root.height;
+                viewbox-x: 30; viewbox-y: 82; viewbox-width: 462; viewbox-height: 362;
+                commands: "M264 386v52M302 380v58";
+                stroke: #e0a63a;
+                stroke-width: 12 * root.k * 1px;
+                stroke-line-cap: round;
+            }
+            // tail
+            Path {
+                width: root.width; height: root.height;
+                viewbox-x: 30; viewbox-y: 82; viewbox-width: 462; viewbox-height: 362;
+                commands: "M202 292 66 346a17 17 0 0 0 8 33l184-2Z";
+                fill: #f5efe4;
+                stroke: #13211d;
+                stroke-width: 12 * root.k * 1px;
+                stroke-line-join: round;
+            }
+            // shaggy nape
+            Path {
+                width: root.width; height: root.height;
+                viewbox-x: 30; viewbox-y: 82; viewbox-width: 462; viewbox-height: 362;
+                commands: "M252 112 182 124 212 142 166 158 206 170 172 190 222 196Z";
+                fill: #f5efe4;
+                stroke: #13211d;
+                stroke-width: 9 * root.k * 1px;
+                stroke-line-join: round;
+            }
+            // crop: the Recycle Bin. It grows from the side joined to the body.
+            Rectangle {
+                width: root.width;
+                height: root.height;
+                transform-origin: { x: (338 - 30) * root.k * 1px, y: (250 - 82) * root.k * 1px };
+                transform-scale: root.crop-shown;
+                Path {
+                    width: root.width; height: root.height;
+                    viewbox-x: 30; viewbox-y: 82; viewbox-width: 462; viewbox-height: 362;
+                    commands: "M338 250a30 34 0 1 0 60 0a30 34 0 1 0-60 0Z";
+                    fill: #e8d3ad;
+                    stroke: #13211d;
+                    stroke-width: 9 * root.k * 1px;
+                }
+            }
+            // body and head
+            Path {
+                width: root.width; height: root.height;
+                viewbox-x: 30; viewbox-y: 82; viewbox-width: 462; viewbox-height: 362;
+                commands: "M384 190c0-56-42-98-96-98-52 0-88 36-98 88-10 54-34 96-72 140 40 34 92 44 140 30 74-20 126-84 126-160Z";
+                fill: #f5efe4;
+                stroke: #13211d;
+                stroke-width: 10 * root.k * 1px;
+                stroke-line-join: round;
+            }
+            // flight feathers
+            Path {
+                width: root.width; height: root.height;
+                viewbox-x: 30; viewbox-y: 82; viewbox-width: 462; viewbox-height: 362;
+                commands: "M138 322c34-12 60-30 78-56 28 2 46 14 58 42-28 36-84 44-136 14Z";
+                fill: #13211d;
+            }
+            Path {
+                width: root.width; height: root.height;
+                viewbox-x: 30; viewbox-y: 82; viewbox-width: 462; viewbox-height: 362;
+                commands: "M150 316c26-6 44-18 58-34";
+                stroke: #f5efe4;
+                stroke-width: 7 * root.k * 1px;
+                stroke-line-cap: round;
+            }
+            // yellow face, beak and dark hooked tip
+            Path {
+                width: root.width; height: root.height;
+                viewbox-x: 30; viewbox-y: 82; viewbox-width: 462; viewbox-height: 362;
+                commands: "M298 138c40-14 80 6 90 38-6 32-40 50-80 40-22-14-30-52-10-78Z";
+                fill: #ffc83d;
+            }
+            Path {
+                width: root.width; height: root.height;
+                viewbox-x: 30; viewbox-y: 82; viewbox-width: 462; viewbox-height: 362;
+                commands: "M382 166 438 172 438 194 382 196Z";
+                fill: #ffc83d;
+                stroke: #ffc83d;
+                stroke-width: 8 * root.k * 1px;
+                stroke-line-join: round;
+            }
+            Path {
+                width: root.width; height: root.height;
+                viewbox-x: 30; viewbox-y: 82; viewbox-width: 462; viewbox-height: 362;
+                commands: "M428 168c18 2 26 14 20 34-6-8-12-12-22-12Z";
+                fill: #13211d;
+            }
+            // eye
+            Path {
+                width: root.width; height: root.height;
+                viewbox-x: 30; viewbox-y: 82; viewbox-width: 462; viewbox-height: 362;
+                commands: "M308 164a20 20 0 1 0 40 0a20 20 0 1 0-40 0Z";
+                fill: #ffffff;
+            }
+            pupil := Path {
+                width: root.width; height: root.height;
+                x: (Bird.pointer-x < 0 ? 4 : root.dx / root.dist * root.reach) * root.k * 1px;
+                y: (Bird.pointer-x < 0 ? 0 : root.dy / root.dist * root.reach) * root.k * 1px;
+                animate x, y { duration: root.calm ? 0ms : 160ms; easing: ease-out; }
+                viewbox-x: 30; viewbox-y: 82; viewbox-width: 462; viewbox-height: 362;
+                commands: "M318 164a10 10 0 1 0 20 0a10 10 0 1 0-20 0Z";
+                fill: #13211d;
+            }
+            // lid: hidden (scaleY 0) unless blinking or asleep
+            Rectangle {
+                width: root.width;
+                height: root.height;
+                transform-origin: { x: (328 - 30) * root.k * 1px, y: (142 - 82) * root.k * 1px };
+                transform-scale-y: root.lid;
+                visible: root.lid > 0;
+                Path {
+                    width: root.width; height: root.height;
+                    viewbox-x: 30; viewbox-y: 82; viewbox-width: 462; viewbox-height: 362;
+                    commands: "M306 164a22 22 0 0 1 44 0Z";
+                    fill: #13211d;
+                }
+            }
+            // nap line: only while asleep
+            Path {
+                width: root.width; height: root.height;
+                visible: root.asleep;
+                viewbox-x: 30; viewbox-y: 82; viewbox-width: 462; viewbox-height: 362;
+                commands: "M313 162q15 15 30 0";
+                stroke: #ffffff;
+                stroke-width: 9 * root.k * 1px;
+                stroke-line-cap: round;
+            }
+        }
+    }
+}
+
+/// The bird's voice: a first-person headline that always says what the app is doing.
+export global Voice {
+    pure public function page-voice(page: int) -> string {
+        if Bird.quip != "" && Bird.quip-page == page { return Bird.quip; }
+        if page == 0 {
+            if Space.state == 0 { return @tr("Which drive shall I sniff?"); }
+            if Space.state == 1 { return @tr("Sniffing the drive…"); }
+            if Space.trashing { return @tr("Yum…"); }
+            return @tr("There's {} here. What shall I eat?", Space.total);
+        }
+        if page == 1 {
+            if Clean.state == 0 { return @tr("Anything left over here?"); }
+            if Clean.state == 1 { return @tr("Sniffing for leftovers…"); }
+            if Clean.state == 3 { return @tr("Yum…"); }
+            return Clean.can-clean ? @tr("I smell {} of leftovers", Clean.total) : @tr("Not a crumb left here");
+        }
+        if page == 2 {
+            if Programs.state == 0 { return @tr("Sniffing out programs…"); }
+            if Programs.state == 4 { return @tr("Sniffing for leftovers…"); }
+            if Programs.state == 2 {
+                if Programs.ask-no-restore { return @tr("No backup this time?"); }
+                if Programs.restoring { return @tr("First, a backup just in case"); }
+                return @tr("Yum… ({} of {})", min(Programs.queue.length, round(Programs.progress * Programs.queue.length) + 1), Programs.queue.length);
+            }
+            if Programs.state == 3 { return Programs.working ? @tr("Yum…") : @tr("I smell {} of leftovers", Programs.leftovers-size); }
+            if Programs.selected-count == 1 { return @tr("Shall I eat this one?"); }
+            if Programs.selected-count > 1 { return @tr("Shall I eat these {}?", Programs.selected-count); }
+            return @tr("Which program don't you use anymore?");
+        }
+        if page == 3 {
+            return Startup.loading ? @tr("Sniffing…") : @tr("Who gets up early with Windows?");
+        }
+        if page == 4 {
+            if Dupes.state == 1 { return @tr("Sniffing for repeats…"); }
+            if Dupes.state == 3 { return @tr("Yum…"); }
+            if Dupes.state == 2 { return Dupes.rows.length > 0 ? @tr("I smell {} of repeats", Dupes.wasted) : @tr("Nothing repeated here"); }
+            return @tr("Shall we look for repeats?");
+        }
+        return @tr("You're the boss here");
+    }
+
+    // Nothing to do on this page: the bird and its sentence take the stage.
+    pure public function page-rests(page: int) -> bool {
+        if page == 0 { return Space.state == 0; }
+        if page == 1 { return Clean.state == 0 || (Clean.state == 2 && !Clean.can-clean); }
+        if page == 4 { return Dupes.state == 0 || (Dupes.state == 2 && Dupes.rows.length == 0); }
+        return false;
+    }
+
+    pure public function page-sniffs(page: int) -> bool {
+        if page == 0 { return Space.state == 1; }
+        if page == 1 { return Clean.state == 1; }
+        if page == 2 { return Programs.state == 0 || Programs.state == 4; }
+        if page == 3 { return Startup.loading; }
+        if page == 4 { return Dupes.state == 1; }
+        return false;
+    }
+
+    // Eating in place (things that go in one batch): pecks every 620 ms.
+    pure public function page-munches(page: int) -> bool {
+        if page == 0 { return Space.trashing; }
+        if page == 1 { return Clean.state == 3 && !Bird.foraging; }
+        if page == 2 { return Programs.state == 3 && Programs.working; }
+        if page == 4 { return Dupes.state == 3; }
+        return false;
+    }
+
+    // Work that keeps the bird awake. Programs' state 0 is also "never opened",
+    // so listing programs (quick) doesn't count.
+    pure public function busy() -> bool {
+        return Space.state == 1 || Space.trashing || Clean.state == 1 || Clean.state == 3
+            || Programs.state == 4 || Programs.working
+            || Startup.loading || Dupes.state == 1 || Dupes.state == 3;
+    }
+}
+
+/// The lilac band at the top of every page: the bird, its voice and a short hint.
+export component Perch inherits Rectangle {
+    in property <int> page;
+    in property <string> hint;
+    // While the bird is out foraging, the perch is empty.
+    in property <bool> away;
+    out property <bool> rest: Voice.page-rests(root.page);
+    out property <length> bird-x: bird.absolute-position.x;
+    out property <length> bird-y: bird.absolute-position.y;
+    out property <length> bird-width: bird.width;
+
+    background: Theme.lilac;
+    // Text on the lilac band is always ink, in light and dark mode. Placed by
+    // hand: the bird's size follows the band's width.
+    property <length> pad-left: root.rest ? 40px : 28px;
+    property <length> gap: root.rest ? 22px : 14px;
+    property <length> pad-bottom: root.rest ? 46px : 18px;
+    property <length> text-x: root.pad-left + bird.width + root.gap;
+    height: max(bird.height + (root.rest ? 36px : 14px), words.preferred-height + root.pad-bottom + 20px);
+
+    bird := Alimoche {
+        x: root.pad-left;
+        y: root.height - self.height + 1px;
+        width: root.rest ? clamp(root.width * 0.3, 190px, 300px) : 104px;
+        visible: !root.away;
+        asleep: Bird.asleep;
+        sniffing: Voice.page-sniffs(root.page);
+        munching: Voice.page-munches(root.page);
+        nervous: Bird.nervous;
+        crop: Bird.crop;
+        pecks: Bird.bites;
+        cheers: Bird.cheers;
+    }
+    words := VerticalLayout {
+        x: root.text-x;
+        y: root.height - self.height - root.pad-bottom;
+        width: root.width - root.text-x - 32px;
+        height: self.preferred-height;
+        spacing: root.rest ? 14px : 4px;
+        Text {
+            text: Voice.page-voice(root.page);
+            color: Theme.ink;
+            font-size: root.rest ? clamp(root.width * 0.072, 42px, 76px) : 28px;
+            font-weight: 800;
+            letter-spacing: root.rest ? -0.035 * self.font-size : -0.02 * self.font-size;
+            wrap: word-wrap;
+            accessible-role: text;
+        }
+        if root.hint != "": Text {
+            text: root.hint;
+            color: Theme.ink-soft;
+            font-size: root.rest ? 17px : 13px;
+            wrap: word-wrap;
+        }
+    }
+}
+
+/// The bird walking from leftover to leftover. It covers the page area and
+/// lets every click through.
+export component Forager inherits Rectangle {
+    in property <bool> here; // the foraging page is on screen
+    in property <length> home-x;
+    in property <length> home-y;
+    in property <length> home-width;
+    out property <bool> away: root.out;
+
+    property <bool> out: false;
+    property <bool> returning: false;
+    property <bool> moving: false;
+    property <bool> foraging: Bird.foraging && !Bird.calm;
+    property <length> goal-x: Bird.target-x;
+    property <length> goal-y: Bird.target-y;
+
+    // Where the bird stands, in local coordinates: its beak tip touches the goal.
+    property <length> size: 84px;
+    property <length> stand-x: root.goal-x - self.absolute-position.x - walker.width * (448 - 30) / 462 + 6px;
+    property <length> stand-y: clamp(root.goal-y - self.absolute-position.y - walker.height * (184 - 82) / 362, 0px, max(0px, root.height - walker.height));
+    property <length> perch-x: root.home-x - self.absolute-position.x + (root.home-width - root.size) / 2;
+    property <length> perch-y: root.home-y - self.absolute-position.y + root.home-width * 362 / 462 - root.size * 362 / 462;
+
+    changed foraging => {
+        if root.foraging {
+            root.returning = false;
+            root.out = true;
+            walker.x = root.perch-x;
+            walker.y = root.perch-y;
+        } else if root.out {
+            // The gulp (crop back to size), then turn round and walk home.
+            gulp.running = true;
+        }
+    }
+    changed goal-y => { if root.foraging { root.go(root.stand-x, root.stand-y); } }
+    changed goal-x => { if root.foraging { root.go(root.stand-x, root.stand-y); } }
+
+    function go(x: length, y: length) {
+        walker.x = x;
+        walker.y = y;
+        root.moving = true;
+        arrive.running = false;
+        arrive.running = true;
+    }
+
+    gulp := Timer {
+        interval: 260ms;
+        running: false;
+        triggered => {
+            self.running = false;
+            root.returning = true;
+            root.go(root.perch-x, root.perch-y);
+        }
+    }
+    arrive := Timer {
+        interval: 480ms;
+        running: false;
+        triggered => {
+            self.running = false;
+            root.moving = false;
+            if root.returning {
+                root.returning = false;
+                root.out = false;
+                Bird.cheers += 1;
+            }
+        }
+    }
+
+    walker := Alimoche {
+        width: root.size;
+        visible: root.out && root.here;
+        animate x, y { duration: 480ms; easing: cubic-bezier(0.23, 1, 0.32, 1); }
+        walking: root.moving;
+        nervous: Bird.nervous;
+        facing-left: root.returning;
+        crop: Bird.crop;
+        pecks: Bird.bites;
+        cheers: 0;
+    }
+
+    // The morsel: the size that was just eaten flies into the beak.
+    property <float> bite-p: Bird.bites;
+    animate bite-p { duration: 340ms; easing: linear; }
+    property <float> bite: root.bite-p - floor(root.bite-p);
+    if root.out && root.here && root.bite > 0 && Bird.morsel != "": Text {
+        text: Bird.morsel;
+        font-size: 15px;
+        font-weight: 700;
+        color: Theme.text;
+        x: walker.x + walker.width * (448 - 30) / 462 + (1 - Ease.out(root.bite)) * 40px;
+        y: walker.y + walker.height * 0.3 - self.height / 2;
+        opacity: 1 - root.bite;
+    }
+}

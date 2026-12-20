@@ -302,8 +302,8 @@ mod win_icon {
             let _ = DeleteObject(HGDIOBJ(ii.hbmMask.0));
         }
         let (w, h, mut bgra) = color?;
-        let has_alpha = bgra.chunks_exact(4).any(|p| p[3] != 0);
-        for (i, px) in bgra.chunks_exact_mut(4).enumerate() {
+        let has_alpha = bgra.as_chunks::<4>().0.iter().any(|p| p[3] != 0);
+        for (i, px) in bgra.as_chunks_mut::<4>().0.iter_mut().enumerate() {
             px.swap(0, 2); // BGRA -> RGBA
             if !has_alpha {
                 // Old-style icon: transparency comes from the AND mask.

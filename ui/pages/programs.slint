@@ -1,8 +1,9 @@
 // "Programs" page: batch uninstaller with leftover cleanup.
 
-import { Button, CheckBox, ComboBox, ListView, Spinner, ProgressIndicator, Switch } from "std-widgets.slint";
+import { ComboBox, ListView, Spinner, ProgressIndicator } from "std-widgets.slint";
 import { Theme, Icons } from "../theme.slint";
-import { Card, Icon, PageHeader, InfoBar, Dialog, Badge, Avatar, SearchBox, EmptyState, IconButton } from "../components.slint";
+import { Card, Icon, PageHeader, InfoBar, Dialog, Badge, Avatar, SearchBox, EmptyState, IconButton, PrimaryButton, SoftButton, Tick, Toggle } from "../components.slint";
+import { Bird } from "../bird.slint";
 import { Programs, ProgramItem, LeftoverItem } from "../globals.slint";
 
 component ProgramRow inherits Rectangle {
@@ -18,7 +19,7 @@ component ProgramRow inherits Rectangle {
         padding-left: 12px;
         padding-right: 16px;
         spacing: 14px;
-        CheckBox {
+        Tick {
             checked: root.item.checked;
             width: 24px;
             cross-axis-self-alignment: center;
@@ -84,6 +85,14 @@ component ProgramRow inherits Rectangle {
 component QueueRow inherits Rectangle {
     in property <ProgramItem> item;
     height: 56px;
+    // The vulture walks to the program being uninstalled.
+    property <bool> eating: root.item.status == 1;
+    changed eating => {
+        if self.eating {
+            Bird.target-x = root.absolute-position.x + root.width - 46px;
+            Bird.target-y = root.absolute-position.y + root.height / 2;
+        }
+    }
     HorizontalLayout {
         padding-left: 12px;
         padding-right: 16px;
@@ -154,7 +163,7 @@ component LeftoverRow inherits Rectangle {
         padding-left: 12px;
         padding-right: 16px;
         spacing: 12px;
-        CheckBox {
+        Tick {
             checked: root.item.checked;
             width: 24px;
             cross-axis-self-alignment: center;
@@ -207,23 +216,8 @@ export component ProgramsPage inherits Rectangle {
     // ---- list ------------------------------------------------------------------
     if Programs.state == 0 || Programs.state == 1: VerticalLayout {
         padding: 32px;
-        padding-top: 28px;
+        padding-top: 20px;
         spacing: 16px;
-        HorizontalLayout {
-            spacing: 12px;
-            PageHeader {
-                horizontal-stretch: 1;
-                title: @tr("Programs");
-                subtitle: Programs.count-label;
-            }
-            IconButton {
-                icon: Icons.refresh;
-                tooltip: @tr("Refresh");
-                enabled: Programs.state == 1;
-                clicked => { Programs.refresh(); }
-            }
-        }
-
         if Programs.message != "": InfoBar {
             kind: Programs.message-kind;
             text: Programs.message;
@@ -258,6 +252,13 @@ export component ProgramsPage inherits Rectangle {
                     Programs.sort = self.current-index;
                     Programs.sort-changed(self.current-index);
                 }
+            }
+            IconButton {
+                icon: Icons.refresh;
+                tooltip: @tr("Refresh");
+                enabled: Programs.state == 1;
+                cross-axis-self-alignment: center;
+                clicked => { Programs.refresh(); }
             }
         }
 
@@ -306,16 +307,14 @@ export component ProgramsPage inherits Rectangle {
                     vertical-alignment: center;
                     horizontal-stretch: 1;
                 }
-                Button {
+                SoftButton {
                     text: @tr("Clear");
                     cross-axis-self-alignment: center;
                     clicked => { Programs.clear-selection(); }
                 }
-                Button {
+                PrimaryButton {
                     text: @tr("Uninstall");
                     icon: Icons.trash;
-                    colorize-icon: true;
-                    primary: true;
                     cross-axis-self-alignment: center;
                     clicked => { root.confirm = true; }
                 }
@@ -326,7 +325,7 @@ export component ProgramsPage inherits Rectangle {
     // ---- uninstalling / searching leftovers ---------------------------------------
     if Programs.state == 2 || Programs.state == 4: VerticalLayout {
         padding: 32px;
-        padding-top: 28px;
+        padding-top: 20px;
         spacing: 16px;
         PageHeader {
             title: Programs.progress-title;
@@ -351,9 +350,8 @@ export component ProgramsPage inherits Rectangle {
         }
         if !Programs.working && Programs.state == 2: HorizontalLayout {
             alignment: end;
-            Button {
+            PrimaryButton {
                 text: @tr("Done");
-                primary: true;
                 clicked => { Programs.finish(); }
             }
         }
@@ -362,7 +360,7 @@ export component ProgramsPage inherits Rectangle {
     // ---- leftovers ---------------------------------------------------------------
     if Programs.state == 3: VerticalLayout {
         padding: 32px;
-        padding-top: 28px;
+        padding-top: 20px;
         spacing: 16px;
         PageHeader {
             title: @tr("Leftovers found");
@@ -376,15 +374,15 @@ export component ProgramsPage inherits Rectangle {
         HorizontalLayout {
             spacing: 8px;
             alignment: start;
-            Button {
+            SoftButton {
                 text: @tr("Select safe ones");
                 clicked => { Programs.select-leftovers(0); }
             }
-            Button {
+            SoftButton {
                 text: @tr("Select all");
                 clicked => { Programs.select-leftovers(1); }
             }
-            Button {
+            SoftButton {
                 text: @tr("Select none");
                 clicked => { Programs.select-leftovers(2); }
             }
@@ -401,16 +399,14 @@ export component ProgramsPage inherits Rectangle {
         HorizontalLayout {
             spacing: 8px;
             alignment: end;
-            Button {
+            SoftButton {
                 text: @tr("Skip");
                 enabled: !Programs.working;
                 clicked => { Programs.skip-leftovers(); }
             }
-            Button {
+            PrimaryButton {
                 text: @tr("Delete selected ({})", Programs.leftovers-selected);
                 icon: Icons.trash;
-                colorize-icon: true;
-                primary: true;
                 enabled: Programs.leftovers-selected > 0 && !Programs.working;
                 clicked => { Programs.delete-leftovers(); }
             }

@@ -3,6 +3,7 @@
 import { Palette } from "std-widgets.slint";
 import { Theme, Icons } from "theme.slint";
 import { NavItem } from "components.slint";
+import { Bird, Voice, Perch, Forager } from "bird.slint";
 import { Space, Clean, Programs, Startup, Dupes, Settings, Nav } from "globals.slint";
 import { SpacePage } from "pages/space.slint";
 import { CleanPage } from "pages/clean.slint";
@@ -11,10 +12,10 @@ import { StartupPage } from "pages/startup.slint";
 import { DupesPage } from "pages/dupes.slint";
 import { SettingsPage } from "pages/settings.slint";
 
-export { Theme, Space, Clean, Programs, Startup, Dupes, Settings, Nav, Palette }
+export { Theme, Space, Clean, Programs, Startup, Dupes, Settings, Nav, Palette, Bird, Voice }
 
 export component AppWindow inherits Window {
-    title: "gz-clean";
+    title: "GZ Clean";
     icon: @image-url("../assets/icon.png");
     preferred-width: 1200px;
     preferred-height: 780px;
@@ -22,82 +23,130 @@ export component AppWindow inherits Window {
     min-height: 600px;
     background: Theme.window;
     default-font-size: 14px;
+    default-font-family: "Gabarito";
 
-    HorizontalLayout {
-        // Sidebar
-        Rectangle {
-            width: 236px;
-            background: Theme.sidebar;
-            VerticalLayout {
-                padding: 10px;
-                padding-top: 18px;
-                spacing: 4px;
-                HorizontalLayout {
-                    padding-left: 10px;
-                    padding-bottom: 18px;
-                    spacing: 10px;
-                    Image {
-                        source: Icons.logo;
-                        width: 30px;
-                        height: 30px;
+    // Watches the pointer and the keyboard without taking anything away from
+    // the page: the bird follows the pointer with its eye and wakes up.
+    FocusScope {
+        focus-on-click: false;
+        focus-on-tab-navigation: false;
+        capture-key-pressed(e) => {
+            Bird.stirred();
+            return reject;
+        }
+        TouchArea {
+            changed mouse-x => {
+                Bird.pointer-x = self.mouse-x;
+                Bird.stirred();
+            }
+            changed mouse-y => {
+                Bird.pointer-y = self.mouse-y;
+                Bird.stirred();
+            }
+            scroll-event(e) => {
+                Bird.stirred();
+                return reject;
+            }
+
+            HorizontalLayout {
+                // Sidebar
+                Rectangle {
+                    width: 236px;
+                    background: Theme.sidebar;
+                    VerticalLayout {
+                        padding: 10px;
+                        padding-top: 18px;
+                        spacing: 4px;
+                        HorizontalLayout {
+                            padding-left: 10px;
+                            padding-bottom: 18px;
+                            spacing: 10px;
+                            Image {
+                                source: Icons.logo;
+                                width: 30px;
+                                height: 30px;
+                            }
+                            Text {
+                                text: "GZ Clean";
+                                font-size: 19px;
+                                font-weight: 800;
+                                color: #ffffff;
+                                vertical-alignment: center;
+                            }
+                        }
+                        NavItem {
+                            icon: Icons.drive;
+                            label: @tr("Space");
+                            selected: Nav.page == 0;
+                            clicked => { Nav.page = 0; Nav.page-changed(0); }
+                        }
+                        NavItem {
+                            icon: Icons.sparkles;
+                            label: @tr("Clean up");
+                            selected: Nav.page == 1;
+                            clicked => { Nav.page = 1; Nav.page-changed(1); }
+                        }
+                        NavItem {
+                            icon: Icons.grid;
+                            label: @tr("Programs");
+                            selected: Nav.page == 2;
+                            clicked => { Nav.page = 2; Nav.page-changed(2); }
+                        }
+                        NavItem {
+                            icon: Icons.rocket;
+                            label: @tr("Startup");
+                            selected: Nav.page == 3;
+                            clicked => { Nav.page = 3; Nav.page-changed(3); }
+                        }
+                        NavItem {
+                            icon: Icons.copy;
+                            label: @tr("Duplicates");
+                            selected: Nav.page == 4;
+                            clicked => { Nav.page = 4; Nav.page-changed(4); }
+                        }
+                        Rectangle { vertical-stretch: 1; }
+                        NavItem {
+                            icon: Icons.settings;
+                            label: @tr("Settings");
+                            selected: Nav.page == 5;
+                            clicked => { Nav.page = 5; Nav.page-changed(5); }
+                        }
                     }
-                    Text {
-                        text: "gz-clean";
-                        font-size: 18px;
-                        font-weight: 700;
-                        color: Theme.text;
-                        vertical-alignment: center;
+                }
+
+                // The perch (bird + voice) on top, then the page
+                column := Rectangle {
+                    horizontal-stretch: 1;
+                    VerticalLayout {
+                        perch := Perch {
+                            page: Nav.page;
+                            away: forager.away && Bird.forage-page == Nav.page;
+                            hint: Nav.page == 0 ? (Space.state == 1 ? @tr("Analyzing {}", Space.scan-target) : Space.state == 2 ? "" : @tr("See what is taking up space on your computer."))
+                                : Nav.page == 1 ? @tr("Free up space safely. Nothing important is deleted: your documents, photos and passwords are not touched.")
+                                : Nav.page == 2 ? (Programs.state == 1 ? Programs.count-label : "")
+                                : Nav.page == 3 ? @tr("Programs that open by themselves when you turn on your computer. Turning them off makes Windows start faster. Nothing is uninstalled.")
+                                : Nav.page == 4 ? @tr("Find identical files and keep just one copy. Program and Windows folders are never searched.")
+                                : "";
+                        }
+                        // Pages (kept alive so their state survives navigation)
+                        Rectangle {
+                            vertical-stretch: 1;
+                            SpacePage { visible: Nav.page == 0; }
+                            CleanPage { visible: Nav.page == 1; }
+                            ProgramsPage { visible: Nav.page == 2; }
+                            StartupPage { visible: Nav.page == 3; }
+                            DupesPage { visible: Nav.page == 4; }
+                            SettingsPage { visible: Nav.page == 5; }
+                        }
                     }
-                }
-                NavItem {
-                    icon: Icons.drive;
-                    label: @tr("Space");
-                    selected: Nav.page == 0;
-                    clicked => { Nav.page = 0; Nav.page-changed(0); }
-                }
-                NavItem {
-                    icon: Icons.sparkles;
-                    label: @tr("Clean up");
-                    selected: Nav.page == 1;
-                    clicked => { Nav.page = 1; Nav.page-changed(1); }
-                }
-                NavItem {
-                    icon: Icons.grid;
-                    label: @tr("Programs");
-                    selected: Nav.page == 2;
-                    clicked => { Nav.page = 2; Nav.page-changed(2); }
-                }
-                NavItem {
-                    icon: Icons.rocket;
-                    label: @tr("Startup");
-                    selected: Nav.page == 3;
-                    clicked => { Nav.page = 3; Nav.page-changed(3); }
-                }
-                NavItem {
-                    icon: Icons.copy;
-                    label: @tr("Duplicates");
-                    selected: Nav.page == 4;
-                    clicked => { Nav.page = 4; Nav.page-changed(4); }
-                }
-                Rectangle { vertical-stretch: 1; }
-                NavItem {
-                    icon: Icons.settings;
-                    label: @tr("Settings");
-                    selected: Nav.page == 5;
-                    clicked => { Nav.page = 5; Nav.page-changed(5); }
+                    forager := Forager {
+                        here: Bird.forage-page == Nav.page;
+                        home-x: perch.bird-x;
+                        home-y: perch.bird-y;
+                        home-width: perch.bird-width;
+                    }
                 }
             }
-        }
-
-        // Pages (kept alive so their state survives navigation)
-        Rectangle {
-            horizontal-stretch: 1;
-            SpacePage { visible: Nav.page == 0; }
-            CleanPage { visible: Nav.page == 1; }
-            ProgramsPage { visible: Nav.page == 2; }
-            StartupPage { visible: Nav.page == 3; }
-            DupesPage { visible: Nav.page == 4; }
-            SettingsPage { visible: Nav.page == 5; }
         }
     }
 }

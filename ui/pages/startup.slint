@@ -1,8 +1,8 @@
 // "Startup" page: programs that open with Windows.
 
-import { ListView, Spinner, Switch } from "std-widgets.slint";
+import { ListView, Spinner } from "std-widgets.slint";
 import { Theme, Icons } from "../theme.slint";
-import { Card, Icon, PageHeader, InfoBar, Badge, Avatar, EmptyState, IconButton } from "../components.slint";
+import { Card, Icon, PageHeader, InfoBar, Badge, Avatar, EmptyState, IconButton, Toggle } from "../components.slint";
 import { Startup, StartupItem } from "../globals.slint";
 
 component StartupRow inherits Rectangle {
@@ -50,7 +50,7 @@ component StartupRow inherits Rectangle {
             cross-axis-self-alignment: center;
             clicked => { Startup.reveal(root.item.id); }
         }
-        Switch {
+        Toggle {
             checked: root.item.enabled;
             cross-axis-self-alignment: center;
             toggled => { Startup.toggle(root.item.id, self.checked); }
@@ -61,30 +61,27 @@ component StartupRow inherits Rectangle {
 export component StartupPage inherits Rectangle {
     VerticalLayout {
         padding: 32px;
-        padding-top: 28px;
+        padding-top: 20px;
         spacing: 16px;
+        if Startup.message != "": InfoBar {
+            kind: Startup.message-kind;
+            text: Startup.message;
+            closed => { Startup.dismiss-message(); }
+        }
         HorizontalLayout {
             spacing: 12px;
-            PageHeader {
+            Text {
+                text: Startup.summary;
+                font-size: 13px;
+                color: Theme.text2;
+                vertical-alignment: center;
                 horizontal-stretch: 1;
-                title: @tr("Startup");
-                subtitle: @tr("Programs that open by themselves when you turn on your computer. Turning them off makes Windows start faster. Nothing is uninstalled.");
             }
             IconButton {
                 icon: Icons.refresh;
                 tooltip: @tr("Refresh");
                 clicked => { Startup.refresh(); }
             }
-        }
-        if Startup.message != "": InfoBar {
-            kind: Startup.message-kind;
-            text: Startup.message;
-            closed => { Startup.dismiss-message(); }
-        }
-        if Startup.summary != "": Text {
-            text: Startup.summary;
-            font-size: 13px;
-            color: Theme.text2;
         }
         Card {
             vertical-stretch: 1;

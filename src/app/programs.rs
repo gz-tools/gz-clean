@@ -6,7 +6,7 @@ use std::sync::mpsc;
 
 use slint::ComponentHandle;
 
-use super::{icon_image, initial, model, name_color, set_row};
+use super::{bird, icon_image, initial, model, name_color, set_row};
 use crate::i18n::tx;
 use crate::programs::leftovers::{self, Confidence, Leftover};
 use crate::programs::uninstall::{self, Outcome};
@@ -390,6 +390,7 @@ fn start_uninstall(app: &AppWindow) {
         .into(),
     );
     g.set_progress_detail("".into());
+    bird::forage(app, bird::PROGRAMS);
 
     let (answer_tx, answer_rx) = mpsc::channel();
     with(|s| s.restore_answer = Some(answer_tx));
@@ -402,11 +403,14 @@ fn start_uninstall(app: &AppWindow) {
 
         if restore {
             ui(Box::new(|app| {
+                app.global::<Programs>().set_restoring(true);
                 app.global::<Programs>().set_progress_detail(
                     tx("Creating a restore point… (this can take a minute)", "Creando un punto de restauración… (puede tardar un minuto)").into(),
                 )
             }));
-            if let RestorePoint::Failed(reason) = sys::create_restore_point("gz-clean") {
+            let made = sys::create_restore_point("gz-clean");
+            ui(Box::new(|app| app.global::<Programs>().set_restoring(false)));
+            if let RestorePoint::Failed(reason) = made {
                 ui(Box::new(move |app| {
                     let g = app.global::<Programs>();
                     g.set_no_restore_reason(reason.into());
@@ -414,6 +418,7 @@ fn start_uninstall(app: &AppWindow) {
                 }));
                 if !answer_rx.recv().unwrap_or(false) {
                     ui(Box::new(|app| {
+                        bird::come_home(app, bird::PROGRAMS, None);
                         back_to_list(app);
                     }));
                     return;
@@ -425,6 +430,7 @@ fn start_uninstall(app: &AppWindow) {
         let (mut ok, mut failed) = (0, 0);
         for (row, p) in queue.iter().enumerate() {
             let name = p.name.clone();
+            let started = std::time::Instant::now();
             ui(Box::new(move |app| {
                 let g = app.global::<Programs>();
                 g.set_progress_detail(name.into());
@@ -453,6 +459,8 @@ fn start_uninstall(app: &AppWindow) {
                 failed += 1;
             }
             let progress = (row + 1) as f32 / n as f32;
+            bird::pace(started, bird::HOP);
+            let morsel = if p.size > 0 { fmt::size(p.size) } else { String::new() };
             ui(Box::new(move |app| {
                 let g = app.global::<Programs>();
                 g.set_progress(progress);
@@ -460,7 +468,13 @@ fn start_uninstall(app: &AppWindow) {
                     it.status = status;
                     it.status_text = text.into();
                 });
+                match status {
+                    2 => bird::bite(app, n, &morsel),
+                    4 => bird::flutter(app, bird::PROGRAMS),
+                    _ => {}
+                }
             }));
+            bird::pace(std::time::Instant::now(), bird::PECK);
         }
 
         // Leftovers of what was actually removed (Store apps clean up after themselves).
@@ -489,7 +503,9 @@ fn start_uninstall(app: &AppWindow) {
                 tx("uninstalled", "desinstalados"),
                 if failed > 0 { format!(", {failed} {}", tx("with problems", "con problemas")) } else { String::new() }
             );
+            let done = (ok > 0).then(|| fewer_programs(ok));
             if found.is_empty() {
+                bird::come_home(app, bird::PROGRAMS, if failed > 0 { None } else { done });
                 g.set_state(2);
                 g.set_progress_title(tx("Finished", "Terminado").into());
                 g.set_progress_detail(
@@ -507,6 +523,7 @@ fn start_uninstall(app: &AppWindow) {
                 });
                 rebuild_leftovers(app);
                 g.set_state(3);
+                bird::come_home(app, bird::PROGRAMS, None);
             }
         }));
     });
@@ -550,6 +567,7 @@ fn rebuild_leftovers(app: &AppWindow) {
     let g = app.global::<Programs>();
     let n = items.len();
     g.set_leftovers(model(items));
+    g.set_leftovers_size(fmt::size(total).into());
     g.set_leftovers_summary(
         format!(
             "{n} {} · {}. {}",
@@ -570,8 +588,10 @@ fn update_leftover_count(app: &AppWindow) {
 fn delete_leftovers(app: &AppWindow) {
     let items: Vec<Leftover> =
         with(|s| s.leftovers.iter().zip(&s.left_checked).filter(|(_, c)| **c).map(|(l, _)| l.clone()).collect());
+    let size: u64 = items.iter().map(|l| l.size).sum();
     let g = app.global::<Programs>();
     g.set_working(true);
+    bird::chew(app);
     let w = app.as_weak();
     std::thread::spawn(move || {
         let stamp = std::time::SystemTime::now()
@@ -582,6 +602,11 @@ fn delete_leftovers(app: &AppWindow) {
         let (ok, errors) = leftovers::remove(&items, &backup);
         let _ = w.upgrade_in_event_loop(move |app| {
             back_to_list(&app);
+            bird::swallow(
+                &app,
+                bird::PROGRAMS,
+                errors.is_empty().then(|| if size > 0 { bird::ate(&fmt::size(size)) } else { fewer_leftovers(ok) }),
+            );
             let g = app.global::<Programs>();
             if errors.is_empty() {
                 g.set_message_kind(1);
@@ -600,6 +625,23 @@ fn delete_leftovers(app: &AppWindow) {
             }
         });
     });
+}
+
+/// "3 fewer programs! Yum"
+fn fewer_programs(n: usize) -> String {
+    match (crate::i18n::lang(), n) {
+        (crate::i18n::Lang::Es, 1) => "¡Un programa menos! Qué rico".into(),
+        (crate::i18n::Lang::Es, n) => format!("¡{n} programas menos! Qué rico"),
+        (crate::i18n::Lang::En, 1) => "One program less! Yum".into(),
+        (crate::i18n::Lang::En, n) => format!("{n} fewer programs! Yum"),
+    }
+}
+
+fn fewer_leftovers(n: usize) -> String {
+    match crate::i18n::lang() {
+        crate::i18n::Lang::Es => format!("¡{n} restos menos! Qué rico"),
+        crate::i18n::Lang::En => format!("{n} fewer leftovers! Yum"),
+    }
 }
 
 fn back_to_list(app: &AppWindow) {

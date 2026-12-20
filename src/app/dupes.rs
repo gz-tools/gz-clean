@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use slint::ComponentHandle;
 
-use super::{model, set_row};
+use super::{bird, model, set_row};
 use crate::dupes::{self, Group, Progress};
 use crate::i18n::tx;
 use crate::{fmt, sys, AppWindow, DupeRow, Dupes};
@@ -115,6 +115,7 @@ fn scan(app: &AppWindow) {
     let progress = Arc::new(Progress::default());
     g.set_state(1);
     g.set_message("".into());
+    bird::quiet(app, bird::DUPES);
     g.set_indeterminate(true);
     g.set_progress(0.0);
     g.set_progress_text(tx("Listing files…", "Buscando archivos…").into());
@@ -164,7 +165,7 @@ fn scan(app: &AppWindow) {
 }
 
 fn rebuild(app: &AppWindow) {
-    let (rows, map, summary, selected, sel_bytes) = with(|s| {
+    let (rows, map, summary, selected, sel_bytes, wasted) = with(|s| {
         let mut rows = Vec::new();
         let mut map = Vec::new();
         for (gi, g) in s.groups.iter().enumerate() {
@@ -211,12 +212,13 @@ fn rebuild(app: &AppWindow) {
                 }
             }
         }
-        (rows, map, summary, selected, bytes)
+        (rows, map, summary, selected, bytes, wasted)
     });
     with(|s| s.rows = map);
     let g = app.global::<Dupes>();
     g.set_rows(model(rows));
     g.set_summary(summary.into());
+    g.set_wasted(fmt::size(wasted).into());
     set_selection_summary(app, selected, sel_bytes);
 }
 
@@ -259,6 +261,7 @@ fn toggle(app: &AppWindow, row: usize) {
         Some(Err(())) => {
             g.set_message_kind(2);
             g.set_message(tx("Keep at least one copy of every file.", "Conserva al menos una copia de cada archivo.").into());
+            bird::flutter(app, bird::DUPES);
         }
         None => {}
     }
@@ -277,6 +280,8 @@ fn delete_selected(app: &AppWindow) {
     }
     let g = app.global::<Dupes>();
     g.set_state(3);
+    g.set_message("".into());
+    bird::chew(app);
     let w = app.as_weak();
     std::thread::spawn(move || {
         let result = sys::recycle(&paths);
@@ -310,6 +315,7 @@ fn delete_selected(app: &AppWindow) {
             rebuild(&app);
             let g = app.global::<Dupes>();
             g.set_state(2);
+            bird::swallow(&app, bird::DUPES, result.is_ok().then(|| bird::ate(&fmt::size(freed))));
             match result {
                 Ok(()) => {
                     g.set_message_kind(1);

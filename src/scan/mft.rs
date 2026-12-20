@@ -216,7 +216,7 @@ fn merge_record(buf: &[u8], rec: &mut Rec) {
                     continue;
                 }
                 let utf16: Vec<u16> =
-                    v[0x42..0x42 + name_len * 2].chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).collect();
+                    v[0x42..0x42 + name_len * 2].as_chunks::<2>().0.iter().map(|&c| u16::from_le_bytes(c)).collect();
                 rec.name = Some(String::from_utf16_lossy(&utf16));
                 rec.name_rank = rank;
                 rec.parent = parent;

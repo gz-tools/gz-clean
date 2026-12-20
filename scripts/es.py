@@ -100,7 +100,7 @@ ES = {
     "Running as administrator.": "Funcionando como administrador.",
     "Not running as administrator: fast scans and some uninstalls are not available.":
         "No funciona como administrador: el análisis rápido y algunas desinstalaciones no están disponibles.",
-    "Icons by Lucide (ISC license).": "Iconos de Lucide (licencia ISC).",
+    "Icons by Lucide (ISC license). Gabarito font (OFL license).": "Iconos de Lucide (licencia ISC). Tipografía Gabarito (licencia OFL).",
     "Fast scan": "Análisis rápido",
     "See what is taking up space on your computer.": "Descubre qué ocupa espacio en tu ordenador.",
     "gz-clean is not running as administrator. Scans will work, but more slowly.":
@@ -123,6 +123,29 @@ ES = {
         "Programas que se abren solos al encender el ordenador. Desactivarlos hace que Windows arranque más rápido. No se desinstala nada.",
     "Nothing starts with Windows": "Nada se abre al iniciar Windows",
     "No programs are set to open when you sign in.": "Ningún programa está configurado para abrirse al iniciar sesión.",
+    # The vulture's voice (ui/bird.slint)
+    "Which drive shall I sniff?": "¿Qué disco olfateo?",
+    "Sniffing the drive…": "Olfateando el disco…",
+    "Yum…": "Ñam…",
+    "There's {} here. What shall I eat?": "Aquí hay {}. ¿Qué me como?",
+    "Anything left over here?": "¿Sobra algo por aquí?",
+    "Sniffing for leftovers…": "Olfateando restos…",
+    "I smell {} of leftovers": "Huelo {} de restos",
+    "Not a crumb left here": "Aquí no queda ni una miga",
+    "Sniffing out programs…": "Olfateando programas…",
+    "No backup this time?": "¿Sin copia esta vez?",
+    "First, a backup just in case": "Antes, una copia por si acaso",
+    "Yum… ({} of {})": "Ñam… ({} de {})",
+    "Shall I eat this one?": "¿Me como este?",
+    "Shall I eat these {}?": "¿Me como estos {}?",
+    "Which program don't you use anymore?": "¿Qué programa ya no usas?",
+    "Sniffing…": "Olfateando…",
+    "Who gets up early with Windows?": "¿Quién madruga con Windows?",
+    "Sniffing for repeats…": "Olfateando repetidos…",
+    "I smell {} of repeats": "Huelo {} repetidos",
+    "Nothing repeated here": "Aquí no hay nada repetido",
+    "Shall we look for repeats?": "¿Buscamos repetidos?",
+    "You're the boss here": "Aquí mandas tú",
 }
 
 def main():
