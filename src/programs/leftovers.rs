@@ -302,6 +302,29 @@ pub fn find(p: &Program) -> Vec<Leftover> {
     out
 }
 
+/// Forced uninstall (for a program whose uninstaller is missing or fails):
+/// its leftovers plus its own entry in the list of installed programs, so it
+/// disappears from Windows' list too.
+pub fn forced(p: &Program) -> Vec<Leftover> {
+    let mut out = find(p);
+    if let Some(r) = &p.reg {
+        out.insert(
+            0,
+            Leftover {
+                target: Target::Registry {
+                    machine: r.machine,
+                    wow64: r.wow64,
+                    key: format!(r"Software\Microsoft\Windows\CurrentVersion\Uninstall\{}", r.key_name),
+                },
+                confidence: Confidence::High,
+                size: 0,
+                program: p.name.clone(),
+            },
+        );
+    }
+    out
+}
+
 /// Removes the given leftovers. Returns how many were removed and the errors.
 pub fn remove(items: &[Leftover], backup_dir: &Path) -> (usize, Vec<String>) {
     let mut ok = 0;

@@ -18,6 +18,7 @@ mod startup;
 mod sunburst;
 mod sys;
 mod tree;
+mod update;
 
 slint::include_modules!();
 

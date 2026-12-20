@@ -247,6 +247,12 @@ msgstr "Desinstalar"
 msgid "If an uninstall window appears, follow its steps. gz-clean waits for each program before starting the next one."
 msgstr "Si aparece una ventana de desinstalación, sigue sus pasos. gz-clean espera a que termine cada programa antes de empezar con el siguiente."
 
+msgid "Force removal of the one that failed"
+msgstr "Quitar a la fuerza el que ha fallado"
+
+msgid "Force removal of the {} that failed"
+msgstr "Quitar a la fuerza los {} que han fallado"
+
 msgid "Done"
 msgstr "Listo"
 
@@ -279,6 +285,15 @@ msgstr "El programa se quitará del ordenador. Después gz-clean buscará los re
 
 msgid "The programs will be removed one after another. Afterwards gz-clean will look for leftovers."
 msgstr "Los programas se quitarán uno detrás de otro. Después gz-clean buscará los restos que dejen."
+
+msgid "Force removal?"
+msgstr "¿Quitar a la fuerza?"
+
+msgid "For programs whose uninstaller failed: gz-clean looks for their folders and registry keys, and for their entry in the list of installed programs, so you can delete them. Folders go to the Recycle Bin and keys are backed up first. Use it only for programs that are broken or will not go away."
+msgstr "Para programas cuyo desinstalador ha fallado: gz-clean busca sus carpetas y claves del registro, y su entrada en la lista de programas instalados, para que puedas borrarlas. Las carpetas van a la Papelera y las claves se guardan antes en una copia. Úsalo solo con programas rotos o que no hay manera de quitar."
+
+msgid "Look for remains"
+msgstr "Buscar sus restos"
 
 msgid "Could not create a restore point"
 msgstr "No se pudo crear un punto de restauración"
@@ -315,6 +330,33 @@ msgstr "Desinstalar en silencio cuando se pueda"
 
 msgid "Programs that support it are removed without showing their uninstall wizard."
 msgstr "Los programas que lo permiten se quitan sin mostrar su asistente de desinstalación."
+
+msgid "Updates"
+msgstr "Actualizaciones"
+
+msgid "Checking…"
+msgstr "Buscando…"
+
+msgid "You have the latest version ({})."
+msgstr "Tienes la última versión ({})."
+
+msgid "Downloading version {}… {}%"
+msgstr "Descargando la versión {}… {}%"
+
+msgid "Version {} is ready: it installs as soon as nothing is running, and gz-clean opens again by itself."
+msgstr "La versión {} está lista: se instala en cuanto no haya nada en marcha y gz-clean se vuelve a abrir solo."
+
+msgid "Could not check for updates ({})."
+msgstr "No se pudo buscar actualizaciones ({})."
+
+msgid "Could not install the new version ({})."
+msgstr "No se pudo instalar la versión nueva ({})."
+
+msgid "gz-clean looks for new versions when it opens and every 6 hours, and installs them by itself."
+msgstr "gz-clean busca versiones nuevas al abrirse y cada 6 horas, y las instala solo."
+
+msgid "Check for updates"
+msgstr "Buscar actualizaciones"
 
 msgid "About"
 msgstr "Acerca de"

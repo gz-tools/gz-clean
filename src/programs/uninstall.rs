@@ -13,6 +13,8 @@ pub enum Outcome {
     /// cancelled the wizard, or a reboot is needed).
     StillInstalled,
     Failed(String),
+    /// There is no uninstaller to run (it was deleted by hand, for example).
+    NoUninstaller,
 }
 
 /// Whether this program can be removed without any window.
@@ -53,6 +55,15 @@ fn run_store(_p: &Program) -> Outcome {
 }
 
 fn run_desktop(p: &Program, quiet: bool) -> Outcome {
+    // Demo data (non-Windows): one program with its uninstaller gone and one
+    // whose uninstaller fails, to see the forced removal.
+    #[cfg(not(windows))]
+    if p.name.starts_with("Zoom") {
+        return Outcome::NoUninstaller;
+    } else if p.name.starts_with("WinRAR") {
+        std::thread::sleep(Duration::from_millis(600));
+        return Outcome::Failed("exit code 2".into());
+    }
     let Some(plan) = command::plan(
         p.uninstall_string.as_deref(),
         p.quiet_uninstall_string.as_deref(),
@@ -61,7 +72,7 @@ fn run_desktop(p: &Program, quiet: bool) -> Outcome {
         &|path: &Path| path.is_file(),
         &command::read_head,
     ) else {
-        return Outcome::Failed(crate::i18n::tx("No uninstaller found", "No se encontró el desinstalador").into());
+        return Outcome::NoUninstaller;
     };
 
     #[cfg(windows)]

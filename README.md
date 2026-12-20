@@ -17,10 +17,10 @@ gz-clean brings together, in one small `.exe` of a few megabytes, what usually t
 | --- | --- |
 | **Space** | Scans a whole drive in seconds by reading the NTFS Master File Table directly, then shows it as interactive rings. Hover a segment to see what it is and click it to zoom in. You can open the file's location or send it to the Recycle Bin. |
 | **Clean up** | Finds safe things to delete: Recycle Bin, temporary files, browser caches, Windows Update downloads, error reports, thumbnails and old installers in Downloads. It never touches documents, photos or passwords. |
-| **Programs** | Lists desktop and Microsoft Store apps with sizes and icons. Uninstall several at once, quietly when the installer allows it (MSI, Inno Setup, NSIS, Store). Afterwards gz-clean looks for leftover folders and registry keys. |
+| **Programs** | Lists desktop and Microsoft Store apps with sizes and icons. Uninstall several at once, quietly when the installer allows it (MSI, Inno Setup, NSIS, Store). Afterwards gz-clean looks for leftover folders and registry keys. If an uninstaller is missing or fails, **Force removal** deletes what is left of the program, including its entry in Windows' list, like Bulk Crap Uninstaller does. |
 | **Startup** | Turns on and off the programs that start with Windows, the same way Task Manager does. |
 | **Duplicates** | Finds identical files (size → quick hash → full BLAKE3 hash) and keeps the original (oldest) copy of each, or the newest if you prefer. |
-| **Settings** | Language (English / Spanish, following Windows by default), theme (follows Windows light/dark), restore point before uninstalling and quiet uninstall. |
+| **Settings** | Language (English / Spanish, following Windows by default), theme (follows Windows light/dark), restore point before uninstalling, quiet uninstall and **Check for updates**. |
 
 <p>
   <img src="docs/programs.png" width="49%" alt="Programs">
@@ -29,7 +29,7 @@ gz-clean brings together, in one small `.exe` of a few megabytes, what usually t
 
 ### Download
 
-Go to [Releases](https://github.com/gontzi/gz-clean/releases) and pick one:
+Go to [Releases](https://github.com/gz-tools/gz-clean/releases) and pick one:
 
 - `gz-clean-X.Y.Z-x64.msi`: installer with a Start Menu shortcut. Uninstall it from Windows Settings like any other app.
 - `gz-clean-X.Y.Z-portable.exe`: a single file you can run from anywhere, with no installation.
@@ -41,7 +41,7 @@ Windows 10 or 11, 64-bit.
 - To read the NTFS Master File Table (`\\.\C:`). This is what makes a full-drive scan take seconds instead of minutes. Without admin rights gz-clean falls back to a normal (parallel) folder walk.
 - To uninstall programs installed for all users, clean `C:\Windows\Temp` and the Windows Update cache, and create restore points.
 
-gz-clean does not connect to the internet, has no telemetry and runs no background service.
+gz-clean has no telemetry and runs no background service. It only connects to GitHub to look for a new version (when it opens and every 6 hours while it is open). When there is one, it downloads it, checks it against the release's `SHA256SUMS.txt`, and installs it as soon as nothing is running. Then it opens again by itself.
 
 ### Safety
 
@@ -55,7 +55,7 @@ gz-clean does not connect to the internet, has no telemetry and runs no backgrou
 You need [Rust](https://rustup.rs) (stable) on Windows.
 
 ```sh
-git clone https://github.com/gontzi/gz-clean
+git clone https://github.com/gz-tools/gz-clean
 cd gz-clean
 cargo build --release      # target\release\gz-clean.exe
 cargo test
@@ -106,16 +106,16 @@ gz-clean reúne en un solo `.exe` de pocos megas lo que normalmente necesita var
 | --- | --- |
 | **Espacio** | Analiza un disco entero en segundos leyendo directamente la tabla maestra de archivos (MFT) de NTFS, y lo muestra en anillos interactivos. Pasa el ratón por un segmento para ver qué es y haz clic para entrar. Puedes abrir su ubicación o mandarlo a la Papelera. |
 | **Limpieza** | Encuentra lo que se puede borrar sin riesgo: Papelera, archivos temporales, caché de navegadores, descargas de Windows Update, informes de errores, miniaturas e instaladores antiguos en Descargas. Nunca toca documentos, fotos ni contraseñas. |
-| **Programas** | Lista los programas de escritorio y de Microsoft Store con su tamaño e icono. Desinstala varios a la vez, en silencio cuando el instalador lo permite (MSI, Inno Setup, NSIS, Store). Después busca carpetas y claves del registro que hayan quedado. |
+| **Programas** | Lista los programas de escritorio y de Microsoft Store con su tamaño e icono. Desinstala varios a la vez, en silencio cuando el instalador lo permite (MSI, Inno Setup, NSIS, Store). Después busca carpetas y claves del registro que hayan quedado. Si falta el desinstalador o falla, **Quitar a la fuerza** borra lo que quede del programa, incluida su entrada en la lista de Windows, como hace Bulk Crap Uninstaller. |
 | **Inicio** | Activa o desactiva los programas que arrancan con Windows, igual que el Administrador de tareas. |
 | **Duplicados** | Encuentra archivos idénticos (tamaño → hash rápido → hash BLAKE3 completo) y conserva el original (la copia más antigua) de cada uno, o la más reciente si lo prefieres. |
-| **Ajustes** | Idioma (español / inglés, sigue a Windows por defecto), tema (sigue el modo claro/oscuro de Windows), punto de restauración antes de desinstalar y desinstalación silenciosa. |
+| **Ajustes** | Idioma (español / inglés, sigue a Windows por defecto), tema (sigue el modo claro/oscuro de Windows), punto de restauración antes de desinstalar, desinstalación silenciosa y **Buscar actualizaciones**. |
 
 ![Espacio en modo oscuro](docs/space-dark-es.png)
 
 ### Descarga
 
-En [Releases](https://github.com/gontzi/gz-clean/releases) elige:
+En [Releases](https://github.com/gz-tools/gz-clean/releases) elige:
 
 - `gz-clean-X.Y.Z-x64.msi`: instalador con acceso directo en el menú Inicio. Se desinstala desde Configuración de Windows como cualquier otra app.
 - `gz-clean-X.Y.Z-portable.exe`: un único archivo que se ejecuta desde cualquier sitio, sin instalar nada.
@@ -127,7 +127,7 @@ Windows 10 u 11 de 64 bits.
 - Para leer la MFT de NTFS (`\\.\C:`). Por eso un disco entero se analiza en segundos en vez de minutos. Sin permisos de administrador usa un recorrido normal (en paralelo) de carpetas.
 - Para desinstalar programas instalados para todos los usuarios, limpiar `C:\Windows\Temp` y la caché de Windows Update, y crear puntos de restauración.
 
-gz-clean no se conecta a internet, no tiene telemetría y no deja ningún servicio en segundo plano.
+gz-clean no tiene telemetría y no deja ningún servicio en segundo plano. Solo se conecta a GitHub para ver si hay versión nueva (al abrirse y cada 6 horas mientras está abierto). Si la hay, la descarga, la comprueba con el `SHA256SUMS.txt` de la versión publicada y la instala en cuanto no haya nada en marcha. Después se vuelve a abrir solo.
 
 ### Seguridad
 
@@ -141,7 +141,7 @@ gz-clean no se conecta a internet, no tiene telemetría y no deja ningún servic
 Necesitas [Rust](https://rustup.rs) (stable) en Windows:
 
 ```sh
-git clone https://github.com/gontzi/gz-clean
+git clone https://github.com/gz-tools/gz-clean
 cd gz-clean
 cargo build --release      # target\release\gz-clean.exe
 ```

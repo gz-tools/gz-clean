@@ -3,7 +3,7 @@
 import { ComboBox, ScrollView, AboutSlint } from "std-widgets.slint";
 import { Theme, Icons } from "../theme.slint";
 import { Card, Icon, PageHeader, SoftButton, Toggle } from "../components.slint";
-import { Settings } from "../globals.slint";
+import { Settings, Updates } from "../globals.slint";
 
 component SettingRow inherits Card {
     in property <image> icon;
@@ -105,6 +105,25 @@ export component SettingsPage inherits Rectangle {
                 }
             }
 
+            SettingRow {
+                icon: Icons.download;
+                title: @tr("Updates");
+                description: Updates.state == 1 ? @tr("Checking…")
+                    : Updates.state == 2 ? @tr("You have the latest version ({}).", Settings.version)
+                    : Updates.state == 3 ? @tr("Downloading version {}… {}%", Updates.detail, Math.round(Updates.progress * 100))
+                    : Updates.state == 4 ? @tr("Version {} is ready: it installs as soon as nothing is running, and gz-clean opens again by itself.", Updates.detail)
+                    : Updates.state == 5 ? @tr("Could not check for updates ({}).", Updates.detail)
+                    : Updates.state == 6 ? @tr("Could not install the new version ({}).", Updates.detail)
+                    : @tr("gz-clean looks for new versions when it opens and every 6 hours, and installs them by itself.");
+                SoftButton {
+                    text: @tr("Check for updates");
+                    icon: Icons.refresh;
+                    enabled: Updates.state != 1 && Updates.state != 3 && Updates.state != 4;
+                    cross-axis-self-alignment: center;
+                    clicked => { Updates.check(); }
+                }
+            }
+
             Rectangle { height: 16px; }
             Text {
                 text: @tr("About");
@@ -144,7 +163,7 @@ export component SettingsPage inherits Rectangle {
                             icon: Icons.external;
                             colorize-icon: true;
                             cross-axis-self-alignment: center;
-                            clicked => { Settings.open-url("https://github.com/gontzi/gz-clean"); }
+                            clicked => { Settings.open-url("https://github.com/gz-tools/gz-clean"); }
                         }
                     }
                     Text {

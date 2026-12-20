@@ -27,6 +27,9 @@ struct State {
     leftovers: Vec<Leftover>,
     left_checked: Vec<bool>,
     restore_answer: Option<mpsc::Sender<bool>>,
+    /// Desktop programs whose uninstaller failed or was cancelled: they can be
+    /// removed by force (leftovers + their entry in the list).
+    stuck: Vec<Program>,
     generation: u64,
 }
 
@@ -102,6 +105,12 @@ pub fn init(app: &AppWindow) {
         }
         if let Some(tx) = with(|s| s.restore_answer.take()) {
             let _ = tx.send(go);
+        }
+    });
+    let w = app.as_weak();
+    g.on_force(move || {
+        if let Some(app) = w.upgrade() {
+            force(&app);
         }
     });
     let w = app.as_weak();
@@ -427,6 +436,8 @@ fn start_uninstall(app: &AppWindow) {
         }
 
         let mut removed: Vec<Program> = Vec::new();
+        let mut forced: Vec<Program> = Vec::new();
+        let mut stuck: Vec<Program> = Vec::new();
         let (mut ok, mut failed) = (0, 0);
         for (row, p) in queue.iter().enumerate() {
             let name = p.name.clone();
@@ -451,12 +462,23 @@ fn start_uninstall(app: &AppWindow) {
                     .into(),
                 ),
                 Outcome::Failed(e) => (4, format!("{} {e}", tx("Error:", "Error:"))),
+                Outcome::NoUninstaller => (
+                    3,
+                    tx("No uninstaller: I'll remove what's left of it", "Sin desinstalador: quito lo que queda de él").into(),
+                ),
             };
-            if outcome == Outcome::Removed {
-                ok += 1;
-                removed.push(p.clone());
-            } else {
-                failed += 1;
+            match outcome {
+                Outcome::Removed => {
+                    ok += 1;
+                    removed.push(p.clone());
+                }
+                Outcome::NoUninstaller => forced.push(p.clone()),
+                _ => {
+                    failed += 1;
+                    if p.kind == Kind::Desktop {
+                        stuck.push(p.clone());
+                    }
+                }
             }
             let progress = (row + 1) as f32 / n as f32;
             bird::pace(started, bird::HOP);
@@ -477,27 +499,26 @@ fn start_uninstall(app: &AppWindow) {
             bird::pace(std::time::Instant::now(), bird::PECK);
         }
 
-        // Leftovers of what was actually removed (Store apps clean up after themselves).
+        // Leftovers of what was actually removed (Store apps clean up after
+        // themselves), and everything of the ones with no uninstaller.
         let desktop: Vec<&Program> = removed.iter().filter(|p| p.kind == Kind::Desktop).collect();
         let mut found: Vec<Leftover> = Vec::new();
-        if !desktop.is_empty() {
-            ui(Box::new(|app| {
-                let g = app.global::<Programs>();
-                g.set_state(4);
-                g.set_progress_title(tx("Looking for leftovers…", "Buscando restos…").into());
-                g.set_progress_detail(
-                    tx("Checking Program Files, AppData, shortcuts and the registry.", "Revisando Archivos de programa, AppData, accesos directos y el registro.")
-                        .into(),
-                );
-            }));
+        if !desktop.is_empty() || !forced.is_empty() {
+            ui(Box::new(looking_for_leftovers));
             for p in desktop {
                 found.extend(leftovers::find(p));
             }
+            for p in &forced {
+                found.extend(leftovers::forced(p));
+            }
         }
+        let stuck_count = stuck.len() as i32;
+        with_later(move |s| s.stuck = stuck);
 
         ui(Box::new(move |app| {
             let g = app.global::<Programs>();
             g.set_working(false);
+            g.set_stuck_count(stuck_count);
             let summary = format!(
                 "{ok} {}{}",
                 tx("uninstalled", "desinstalados"),
@@ -526,6 +547,57 @@ fn start_uninstall(app: &AppWindow) {
                 bird::come_home(app, bird::PROGRAMS, None);
             }
         }));
+    });
+}
+
+fn looking_for_leftovers(app: &AppWindow) {
+    let g = app.global::<Programs>();
+    g.set_state(4);
+    g.set_progress_title(tx("Looking for leftovers…", "Buscando restos…").into());
+    g.set_progress_detail(
+        tx("Checking Program Files, AppData, shortcuts and the registry.", "Revisando Archivos de programa, AppData, accesos directos y el registro.").into(),
+    );
+}
+
+/// The state lives on the UI thread; workers hand it changes through here.
+fn with_later(f: impl FnOnce(&mut State) + Send + 'static) {
+    let _ = slint::invoke_from_event_loop(move || with(f));
+}
+
+/// Forced uninstall of the programs whose uninstaller failed: look for
+/// everything they left, including their entry in Windows' list, and show it
+/// on the leftovers screen (folders go to the Recycle Bin, keys are backed up).
+fn force(app: &AppWindow) {
+    let stuck = with(|s| std::mem::take(&mut s.stuck));
+    if stuck.is_empty() {
+        return;
+    }
+    let g = app.global::<Programs>();
+    // From the finish screen, or from the leftovers screen of the others.
+    let had_leftovers = g.get_state() == 3;
+    g.set_stuck_count(0);
+    g.set_working(true);
+    looking_for_leftovers(app);
+    bird::quiet(app, bird::PROGRAMS);
+    let w = app.as_weak();
+    std::thread::spawn(move || {
+        let found: Vec<Leftover> = stuck.iter().flat_map(leftovers::forced).collect();
+        let _ = w.upgrade_in_event_loop(move |app| {
+            let g = app.global::<Programs>();
+            g.set_working(false);
+            if found.is_empty() && !had_leftovers {
+                g.set_state(2);
+                g.set_progress_title(tx("Finished", "Terminado").into());
+                g.set_progress_detail(tx("Nothing of them was left.", "No quedaba nada de ellos.").into());
+                return;
+            }
+            with(|s| {
+                s.left_checked.extend(found.iter().map(|l| l.confidence == Confidence::High));
+                s.leftovers.extend(found);
+            });
+            rebuild_leftovers(&app);
+            g.set_state(3);
+        });
     });
 }
 
@@ -647,6 +719,7 @@ fn fewer_leftovers(n: usize) -> String {
 fn back_to_list(app: &AppWindow) {
     with(|s| {
         s.queue.clear();
+        s.stuck.clear();
         s.leftovers.clear();
         s.left_checked.clear();
         s.checked.clear();
