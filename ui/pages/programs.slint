@@ -212,6 +212,7 @@ component LeftoverRow inherits Rectangle {
 
 export component ProgramsPage inherits Rectangle {
     property <bool> confirm;
+    property <bool> force-confirm;
 
     // ---- list ------------------------------------------------------------------
     if Programs.state == 0 || Programs.state == 1: VerticalLayout {
@@ -350,6 +351,11 @@ export component ProgramsPage inherits Rectangle {
         }
         if !Programs.working && Programs.state == 2: HorizontalLayout {
             alignment: end;
+            spacing: 8px;
+            if Programs.stuck-count > 0: SoftButton {
+                text: Programs.stuck-count == 1 ? @tr("Force removal of the one that failed") : @tr("Force removal of the {} that failed", Programs.stuck-count);
+                clicked => { root.force-confirm = true; }
+            }
             PrimaryButton {
                 text: @tr("Done");
                 clicked => { Programs.finish(); }
@@ -399,6 +405,12 @@ export component ProgramsPage inherits Rectangle {
         HorizontalLayout {
             spacing: 8px;
             alignment: end;
+            if Programs.stuck-count > 0: SoftButton {
+                text: Programs.stuck-count == 1 ? @tr("Force removal of the one that failed") : @tr("Force removal of the {} that failed", Programs.stuck-count);
+                enabled: !Programs.working;
+                clicked => { root.force-confirm = true; }
+            }
+            Rectangle { horizontal-stretch: 1; }
             SoftButton {
                 text: @tr("Skip");
                 enabled: !Programs.working;
@@ -424,6 +436,19 @@ export component ProgramsPage inherits Rectangle {
             Programs.uninstall(true);
         }
         cancelled => { root.confirm = false; }
+    }
+
+    if root.force-confirm: Dialog {
+        title: @tr("Force removal?");
+        message: @tr("For programs whose uninstaller failed: gz-clean looks for their folders and registry keys, and for their entry in the list of installed programs, so you can delete them. Folders go to the Recycle Bin and keys are backed up first. Use it only for programs that are broken or will not go away.");
+        confirm-text: @tr("Look for remains");
+        cancel-text: @tr("Cancel");
+        danger: true;
+        confirmed => {
+            root.force-confirm = false;
+            Programs.force();
+        }
+        cancelled => { root.force-confirm = false; }
     }
 
     if Programs.ask-no-restore: Dialog {

@@ -10,6 +10,7 @@ mod dupes;
 mod programs;
 mod space;
 mod startup;
+mod update;
 
 use std::cell::Cell;
 
@@ -45,6 +46,7 @@ pub fn run() -> Result<(), slint::PlatformError> {
     programs::init(&app);
     startup::init(&app);
     dupes::init(&app);
+    update::init(&app);
 
     let weak = app.as_weak();
     s.on_changed(move || {

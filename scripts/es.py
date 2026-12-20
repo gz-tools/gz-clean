@@ -146,6 +146,20 @@ ES = {
     "Nothing repeated here": "Aquí no hay nada repetido",
     "Shall we look for repeats?": "¿Buscamos repetidos?",
     "You're the boss here": "Aquí mandas tú",
+    "Force removal of the one that failed": "Quitar a la fuerza el que ha fallado",
+    "Force removal of the {} that failed": "Quitar a la fuerza los {} que han fallado",
+    "Force removal?": "¿Quitar a la fuerza?",
+    "For programs whose uninstaller failed: gz-clean looks for their folders and registry keys, and for their entry in the list of installed programs, so you can delete them. Folders go to the Recycle Bin and keys are backed up first. Use it only for programs that are broken or will not go away.": "Para programas cuyo desinstalador ha fallado: gz-clean busca sus carpetas y claves del registro, y su entrada en la lista de programas instalados, para que puedas borrarlas. Las carpetas van a la Papelera y las claves se guardan antes en una copia. Úsalo solo con programas rotos o que no hay manera de quitar.",
+    "Look for remains": "Buscar sus restos",
+    "Updates": "Actualizaciones",
+    "Checking…": "Buscando…",
+    "You have the latest version ({}).": "Tienes la última versión ({}).",
+    "Downloading version {}… {}%": "Descargando la versión {}… {}%",
+    "Version {} is ready: it installs as soon as nothing is running, and gz-clean opens again by itself.": "La versión {} está lista: se instala en cuanto no haya nada en marcha y gz-clean se vuelve a abrir solo.",
+    "Could not check for updates ({}).": "No se pudo buscar actualizaciones ({}).",
+    "Could not install the new version ({}).": "No se pudo instalar la versión nueva ({}).",
+    "gz-clean looks for new versions when it opens and every 6 hours, and installs them by itself.": "gz-clean busca versiones nuevas al abrirse y cada 6 horas, y las instala solo.",
+    "Check for updates": "Buscar actualizaciones",
 }
 
 def main():

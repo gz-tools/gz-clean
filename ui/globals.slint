@@ -154,6 +154,8 @@ export global Programs {
     in property <bool> restoring;
     in property <string> leftovers-size;
     in property <string> no-restore-reason;
+    // Programs whose uninstaller failed, which can be removed by force.
+    in property <int> stuck-count;
 
     callback refresh();
     callback search-changed(string);
@@ -170,6 +172,7 @@ export global Programs {
     callback skip-leftovers();
     callback finish();
     callback dismiss-message();
+    callback force();
 }
 
 export struct StartupItem {
@@ -246,4 +249,16 @@ export global Settings {
 export global Nav {
     in-out property <int> page; // 0 space, 1 clean, 2 programs, 3 startup, 4 duplicates, 5 settings
     callback page-changed(int);
+}
+
+// Updates from GitHub releases.
+export global Updates {
+    // 0 = nothing yet, 1 = checking, 2 = up to date, 3 = downloading,
+    // 4 = downloaded (installs as soon as nothing is running), 5 = could not
+    // check or download, 6 = could not install
+    in property <int> state;
+    in property <float> progress;
+    // The new version, or the error.
+    in property <string> detail;
+    callback check();
 }
