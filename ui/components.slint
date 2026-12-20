@@ -1,0 +1,356 @@
+// Reusable building blocks in the style of Windows 11.
+
+import { Button } from "std-widgets.slint";
+import { Theme, Icons } from "theme.slint";
+
+export component Icon inherits Image {
+    in property <brush> tint: Theme.text;
+    width: 20px;
+    height: 20px;
+    colorize: tint;
+    image-fit: contain;
+}
+
+export component Card inherits Rectangle {
+    background: Theme.card;
+    border-radius: Theme.radius;
+    border-width: 1px;
+    border-color: Theme.stroke;
+}
+
+export component PageHeader inherits VerticalLayout {
+    in property <string> title;
+    in property <string> subtitle;
+    spacing: 4px;
+    Text {
+        text: root.title;
+        font-size: 28px;
+        font-weight: 600;
+        color: Theme.text;
+    }
+    if root.subtitle != "": Text {
+        text: root.subtitle;
+        font-size: 14px;
+        color: Theme.text2;
+        wrap: word-wrap;
+    }
+}
+
+export component NavItem inherits Rectangle {
+    in property <image> icon;
+    in property <string> label;
+    in property <bool> selected;
+    callback clicked;
+    height: 40px;
+    border-radius: 6px;
+    background: root.selected ? Theme.subtle-hover : touch.has-hover ? Theme.subtle : transparent;
+    accessible-role: tab;
+    accessible-label: root.label;
+    accessible-action-default => { root.clicked(); }
+
+    Rectangle {
+        x: 0;
+        width: 3px;
+        height: root.selected ? 16px : 0;
+        border-radius: 1.5px;
+        background: Theme.accent;
+        animate height { duration: 150ms; easing: ease-out; }
+    }
+
+    HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 10px;
+        spacing: 14px;
+        alignment: start;
+        Icon {
+            source: root.icon;
+            cross-axis-self-alignment: center;
+            width: 18px;
+            height: 18px;
+            tint: root.selected ? Theme.accent : Theme.text;
+        }
+        Text {
+            text: root.label;
+            vertical-alignment: center;
+            font-size: 14px;
+            font-weight: root.selected ? 600 : 400;
+            color: Theme.text;
+        }
+    }
+
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+/// Small square button with only an icon.
+export component IconButton inherits Rectangle {
+    in property <image> icon;
+    in property <string> tooltip;
+    in property <bool> enabled: true;
+    in property <brush> tint: Theme.text;
+    callback clicked;
+    width: 32px;
+    height: 32px;
+    border-radius: 6px;
+    background: !root.enabled ? transparent : touch.pressed ? Theme.subtle-hover : touch.has-hover ? Theme.subtle : transparent;
+    opacity: root.enabled ? 1 : 0.4;
+    accessible-role: button;
+    accessible-label: root.tooltip;
+    accessible-action-default => { root.clicked(); }
+
+    Icon {
+        source: root.icon;
+        width: 16px;
+        height: 16px;
+        tint: root.tint;
+    }
+
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+
+    if touch.has-hover && root.tooltip != "": Rectangle {
+        y: parent.height + 4px;
+        x: (parent.width - self.width) / 2;
+        width: tip.preferred-width + 16px;
+        height: 26px;
+        z: 100;
+        border-radius: 4px;
+        background: Theme.card;
+        border-width: 1px;
+        border-color: Theme.stroke;
+        drop-shadow-blur: 6px;
+        drop-shadow-color: #00000030;
+        tip := Text {
+            text: root.tooltip;
+            font-size: 12px;
+            color: Theme.text;
+        }
+    }
+}
+
+export component Badge inherits Rectangle {
+    in property <string> text;
+    in property <color> fg: Theme.text2;
+    in property <color> bg: Theme.neutral-bg;
+    height: 20px;
+    width: label.preferred-width + 14px;
+    border-radius: 10px;
+    background: root.bg;
+    label := Text {
+        text: root.text;
+        font-size: 11px;
+        font-weight: 600;
+        color: root.fg;
+    }
+}
+
+export component UsageBar inherits Rectangle {
+    in property <float> fraction;
+    in property <brush> fill: Theme.accent;
+    height: 6px;
+    border-radius: self.height / 2;
+    background: Theme.neutral-bg;
+    clip: true;
+    Rectangle {
+        x: 0;
+        width: parent.width * clamp(root.fraction, 0, 1);
+        border-radius: parent.border-radius;
+        background: root.fill;
+        animate width { duration: 250ms; easing: ease-out; }
+    }
+}
+
+/// Program or startup-entry avatar: the real icon when there is one,
+/// otherwise the first letter on a colored circle.
+export component Avatar inherits Rectangle {
+    in property <image> icon;
+    in property <bool> has-icon;
+    in property <string> initial;
+    in property <color> tint;
+    width: 32px;
+    height: 32px;
+    if root.has-icon: Image {
+        source: root.icon;
+        width: 28px;
+        height: 28px;
+        image-fit: contain;
+    }
+    if !root.has-icon: Rectangle {
+        border-radius: 8px;
+        background: root.tint;
+        Text {
+            text: root.initial;
+            color: white;
+            font-size: 15px;
+            font-weight: 600;
+        }
+    }
+}
+
+export component InfoBar inherits Rectangle {
+    in property <string> text;
+    in property <int> kind; // 0 info, 1 success, 2 warning, 3 error
+    in property <bool> closable: true;
+    callback closed;
+    background: kind == 1 ? Theme.success-bg : kind == 2 ? Theme.warning-bg : kind == 3 ? Theme.danger-bg : Theme.info-bg;
+    border-radius: 6px;
+    border-width: 1px;
+    border-color: Theme.stroke;
+    min-height: 44px;
+    HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 6px;
+        padding-top: 6px;
+        padding-bottom: 6px;
+        spacing: 12px;
+        Icon {
+            source: kind == 1 ? Icons.circle-check : kind == 2 ? Icons.alert : kind == 3 ? Icons.circle-x : Icons.info;
+            tint: kind == 1 ? Theme.success : kind == 2 ? Theme.warning : kind == 3 ? Theme.danger : Theme.accent;
+            width: 18px;
+            height: 18px;
+            cross-axis-self-alignment: center;
+        }
+        Text {
+            text: root.text;
+            color: Theme.text;
+            font-size: 13px;
+            wrap: word-wrap;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+        }
+        if root.closable: IconButton {
+            icon: Icons.close;
+            cross-axis-self-alignment: center;
+            clicked => { root.closed(); }
+        }
+    }
+}
+
+/// Centered dialog over a dimmed page. Show it with `if`.
+export component Dialog inherits Rectangle {
+    in property <string> title;
+    in property <string> message;
+    in property <string> confirm-text;
+    in property <string> cancel-text;
+    in property <bool> danger;
+    callback confirmed;
+    callback cancelled;
+    background: Theme.scrim;
+    // Swallow clicks on the dimmed area.
+    TouchArea { }
+    Card {
+        width: min(460px, parent.width - 48px);
+        height: body.preferred-height;
+        drop-shadow-blur: 24px;
+        drop-shadow-color: #00000050;
+        body := VerticalLayout {
+            padding: 24px;
+            spacing: 14px;
+            Text {
+                text: root.title;
+                font-size: 20px;
+                font-weight: 600;
+                color: Theme.text;
+                wrap: word-wrap;
+            }
+            Text {
+                text: root.message;
+                font-size: 14px;
+                color: Theme.text2;
+                wrap: word-wrap;
+            }
+            HorizontalLayout {
+                padding-top: 10px;
+                spacing: 8px;
+                alignment: end;
+                if root.cancel-text != "": Button {
+                    text: root.cancel-text;
+                    clicked => { root.cancelled(); }
+                }
+                Button {
+                    text: root.confirm-text;
+                    primary: true;
+                    clicked => { root.confirmed(); }
+                }
+            }
+        }
+    }
+}
+
+export component EmptyState inherits VerticalLayout {
+    in property <image> icon;
+    in property <string> title;
+    in property <string> text;
+    alignment: center;
+    spacing: 8px;
+    Icon {
+        source: root.icon;
+        width: 40px;
+        height: 40px;
+        tint: Theme.text3;
+        cross-axis-self-alignment: center;
+    }
+    Text {
+        text: root.title;
+        font-size: 16px;
+        font-weight: 600;
+        color: Theme.text;
+        horizontal-alignment: center;
+    }
+    Text {
+        text: root.text;
+        font-size: 13px;
+        color: Theme.text2;
+        horizontal-alignment: center;
+        wrap: word-wrap;
+    }
+}
+
+/// Rounded search field with an icon.
+export component SearchBox inherits Rectangle {
+    in-out property <string> text <=> input.text;
+    in property <string> placeholder;
+    callback edited(string);
+    height: 34px;
+    border-radius: 6px;
+    background: Theme.card;
+    border-width: 1px;
+    border-color: input.has-focus ? Theme.accent : Theme.stroke;
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+        spacing: 8px;
+        Icon {
+            source: Icons.search;
+            width: 15px;
+            height: 15px;
+            tint: Theme.text3;
+            cross-axis-self-alignment: center;
+        }
+        Rectangle {
+            horizontal-stretch: 1;
+            input := TextInput {
+                width: 100%;
+                height: 100%;
+                vertical-alignment: center;
+                font-size: 13px;
+                color: Theme.text;
+                single-line: true;
+                edited => { root.edited(self.text); }
+            }
+            if input.text == "": Text {
+                x: 0;
+                text: root.placeholder;
+                font-size: 13px;
+                color: Theme.text3;
+                vertical-alignment: center;
+                height: 100%;
+            }
+        }
+    }
+}

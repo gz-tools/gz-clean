@@ -1,0 +1,174 @@
+// "Settings" page.
+
+import { Button, ComboBox, ScrollView, Switch, AboutSlint } from "std-widgets.slint";
+import { Theme, Icons } from "../theme.slint";
+import { Card, Icon, PageHeader } from "../components.slint";
+import { Settings } from "../globals.slint";
+
+component SettingRow inherits Card {
+    in property <image> icon;
+    in property <string> title;
+    in property <string> description;
+    min-height: 68px;
+    HorizontalLayout {
+        padding-left: 18px;
+        padding-right: 18px;
+        padding-top: 12px;
+        padding-bottom: 12px;
+        spacing: 16px;
+        Icon {
+            source: root.icon;
+            cross-axis-self-alignment: center;
+        }
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 1;
+            spacing: 2px;
+            Text {
+                text: root.title;
+                font-size: 14px;
+                color: Theme.text;
+            }
+            if root.description != "": Text {
+                text: root.description;
+                font-size: 12px;
+                color: Theme.text2;
+                wrap: word-wrap;
+            }
+        }
+        @children
+    }
+}
+
+export component SettingsPage inherits Rectangle {
+    ScrollView {
+        VerticalLayout {
+            padding: 32px;
+            padding-top: 28px;
+            spacing: 8px;
+            alignment: start;
+            PageHeader {
+                title: @tr("Settings");
+            }
+            Rectangle { height: 12px; }
+
+            SettingRow {
+                icon: Icons.globe;
+                title: @tr("Language");
+                description: "";
+                ComboBox {
+                    width: 200px;
+                    cross-axis-self-alignment: center;
+                    model: [@tr("Same as Windows"), "Español", "English"];
+                    current-index: Settings.language;
+                    selected => {
+                        Settings.language = self.current-index;
+                        Settings.changed();
+                    }
+                }
+            }
+            SettingRow {
+                icon: Icons.app-window;
+                title: @tr("Theme");
+                description: "";
+                ComboBox {
+                    width: 200px;
+                    cross-axis-self-alignment: center;
+                    model: [@tr("Same as Windows"), @tr("Light"), @tr("Dark")];
+                    current-index: Settings.theme;
+                    selected => {
+                        Settings.theme = self.current-index;
+                        Settings.changed();
+                    }
+                }
+            }
+            SettingRow {
+                icon: Icons.shield;
+                title: @tr("Create a restore point before uninstalling");
+                description: @tr("If something goes wrong, Windows can go back to how it was. Takes a few seconds more.");
+                Switch {
+                    checked: Settings.restore-point;
+                    cross-axis-self-alignment: center;
+                    toggled => {
+                        Settings.restore-point = self.checked;
+                        Settings.changed();
+                    }
+                }
+            }
+            SettingRow {
+                icon: Icons.zap;
+                title: @tr("Uninstall silently when possible");
+                description: @tr("Programs that support it are removed without showing their uninstall wizard.");
+                Switch {
+                    checked: Settings.quiet-uninstall;
+                    cross-axis-self-alignment: center;
+                    toggled => {
+                        Settings.quiet-uninstall = self.checked;
+                        Settings.changed();
+                    }
+                }
+            }
+
+            Rectangle { height: 16px; }
+            Text {
+                text: @tr("About");
+                font-size: 16px;
+                font-weight: 600;
+                color: Theme.text;
+            }
+            Card {
+                VerticalLayout {
+                    padding: 18px;
+                    spacing: 12px;
+                    HorizontalLayout {
+                        spacing: 14px;
+                        Image {
+                            source: Icons.logo;
+                            width: 48px;
+                            height: 48px;
+                        }
+                        VerticalLayout {
+                            alignment: center;
+                            spacing: 2px;
+                            Text {
+                                text: "gz-clean " + Settings.version;
+                                font-size: 16px;
+                                font-weight: 600;
+                                color: Theme.text;
+                            }
+                            Text {
+                                text: @tr("Free and open source software (MIT license).");
+                                font-size: 12px;
+                                color: Theme.text2;
+                            }
+                        }
+                        Rectangle { horizontal-stretch: 1; }
+                        Button {
+                            text: "GitHub";
+                            icon: Icons.external;
+                            colorize-icon: true;
+                            cross-axis-self-alignment: center;
+                            clicked => { Settings.open-url("https://github.com/gontzi/gz-clean"); }
+                        }
+                    }
+                    Text {
+                        text: Settings.admin ? @tr("Running as administrator.") : @tr("Not running as administrator: fast scans and some uninstalls are not available.");
+                        font-size: 12px;
+                        color: Settings.admin ? Theme.success : Theme.warning;
+                    }
+                    Text {
+                        text: @tr("Icons by Lucide (ISC license).");
+                        font-size: 12px;
+                        color: Theme.text3;
+                    }
+                    HorizontalLayout {
+                        alignment: start;
+                        AboutSlint {
+                            height: 120px;
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

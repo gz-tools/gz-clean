@@ -1,0 +1,239 @@
+// Data shared between the UI and Rust. Each page has one global.
+
+export struct DriveItem {
+    path: string,
+    title: string,
+    detail: string,
+    used-fraction: float,
+    fast: bool,
+}
+
+export struct Segment {
+    commands: string,
+    color: color,
+}
+
+export struct EntryItem {
+    id: int,
+    name: string,
+    size: string,
+    fraction: float,
+    is-dir: bool,
+    detail: string,
+    color: color,
+}
+
+export struct Crumb {
+    id: int,
+    name: string,
+}
+
+export global Space {
+    in property <[DriveItem]> drives;
+    // 0 = choose a drive, 1 = scanning, 2 = results
+    in property <int> state;
+    in property <string> scan-target;
+    in property <string> scan-files;
+    in property <string> scan-size;
+    in property <string> scan-elapsed;
+    in property <[Segment]> segments;
+    in property <int> hovered: -1;
+    in property <[EntryItem]> entries;
+    in property <[Crumb]> crumbs;
+    in property <string> center-title;
+    in property <string> center-size;
+    in property <string> center-detail;
+    in property <string> summary;
+    in property <string> method;
+    in property <bool> fast-method;
+    in property <bool> can-go-up;
+    in-out property <int> selected: -1;
+    in property <string> message;
+    in property <int> message-kind;
+    in property <bool> admin;
+
+    callback refresh-drives();
+    callback scan-drive(string);
+    callback scan-folder();
+    callback cancel-scan();
+    callback new-scan();
+    callback rescan();
+    callback chart-hover(float, float);
+    callback chart-click(float, float);
+    callback chart-leave();
+    callback entry-hover(int);
+    callback go-up();
+    callback open-crumb(int);
+    callback open-entry(int);
+    callback reveal-entry(int);
+    callback trash-entry(int);
+    callback dismiss-message();
+}
+
+export struct CleanItem {
+    name: string,
+    description: string,
+    size: string,
+    bytes: float,
+    icon: int,
+    checked: bool,
+    measured: bool,
+    busy: bool,
+}
+
+export global Clean {
+    in property <[CleanItem]> items;
+    // 0 = not analyzed, 1 = analyzing, 2 = ready, 3 = cleaning
+    in property <int> state;
+    in property <string> total;
+    in property <bool> can-clean;
+    in property <string> message;
+    in property <int> message-kind;
+    callback analyze();
+    callback toggle(int);
+    callback clean();
+    callback dismiss-message();
+}
+
+export struct ProgramItem {
+    id: int,
+    name: string,
+    publisher: string,
+    version: string,
+    size: string,
+    date: string,
+    icon: image,
+    has-icon: bool,
+    initial: string,
+    color: color,
+    checked: bool,
+    quiet: bool,
+    store: bool,
+    // 0 = waiting, 1 = working, 2 = removed, 3 = still installed, 4 = error
+    status: int,
+    status-text: string,
+}
+
+export struct LeftoverItem {
+    id: int,
+    path: string,
+    kind: int, // 0 folder, 1 file, 2 registry
+    confidence: int, // 0 safe, 1 probable, 2 doubtful
+    size: string,
+    program: string,
+    checked: bool,
+}
+
+export global Programs {
+    in property <[ProgramItem]> items;
+    in property <[ProgramItem]> queue;
+    in property <[LeftoverItem]> leftovers;
+    // 0 = loading, 1 = list, 2 = uninstalling, 3 = leftovers, 4 = searching leftovers
+    in property <int> state;
+    in-out property <string> search;
+    in-out property <int> sort;
+    in-out property <int> filter;
+    in property <int> selected-count;
+    in property <string> selected-size;
+    in property <string> count-label;
+    in property <string> progress-title;
+    in property <string> progress-detail;
+    in property <float> progress;
+    in property <bool> working;
+    in property <string> leftovers-summary;
+    in property <int> leftovers-selected;
+    in property <string> message;
+    in property <int> message-kind;
+    in property <bool> ask-no-restore;
+    in property <string> no-restore-reason;
+
+    callback refresh();
+    callback search-changed(string);
+    callback sort-changed(int);
+    callback filter-changed(int);
+    callback toggle(int);
+    callback clear-selection();
+    callback uninstall(bool);
+    callback continue-without-restore(bool);
+    callback reveal(int);
+    callback toggle-leftover(int);
+    callback select-leftovers(int);
+    callback delete-leftovers();
+    callback skip-leftovers();
+    callback finish();
+    callback dismiss-message();
+}
+
+export struct StartupItem {
+    id: int,
+    name: string,
+    command: string,
+    source: string,
+    enabled: bool,
+    icon: image,
+    has-icon: bool,
+    initial: string,
+    color: color,
+}
+
+export global Startup {
+    in property <[StartupItem]> items;
+    in property <bool> loading;
+    in property <string> summary;
+    in property <string> message;
+    in property <int> message-kind;
+    callback refresh();
+    callback toggle(int, bool);
+    callback reveal(int);
+    callback dismiss-message();
+}
+
+export struct DupeRow {
+    header: bool,
+    group: int,
+    file: int,
+    title: string,
+    detail: string,
+    size: string,
+    checked: bool,
+}
+
+export global Dupes {
+    in property <string> folder;
+    in-out property <int> min-size-index: 1;
+    // 0 = idle, 1 = scanning, 2 = results, 3 = deleting
+    in property <int> state;
+    in property <string> progress-text;
+    in property <float> progress;
+    in property <bool> indeterminate;
+    in property <[DupeRow]> rows;
+    in property <string> summary;
+    in property <string> selected-summary;
+    in property <int> selected-count;
+    in property <string> message;
+    in property <int> message-kind;
+    callback choose-folder();
+    callback scan();
+    callback cancel();
+    callback toggle(int);
+    callback auto-select(int); // 0 keep oldest, 1 keep newest, 2 none
+    callback reveal(int);
+    callback delete-selected();
+    callback dismiss-message();
+}
+
+export global Settings {
+    in-out property <int> language; // 0 system, 1 Español, 2 English
+    in-out property <int> theme; // 0 system, 1 light, 2 dark
+    in-out property <bool> restore-point;
+    in-out property <bool> quiet-uninstall;
+    in property <string> version;
+    in property <bool> admin;
+    callback changed();
+    callback open-url(string);
+}
+
+export global Nav {
+    in-out property <int> page; // 0 space, 1 clean, 2 programs, 3 startup, 4 duplicates, 5 settings
+    callback page-changed(int);
+}

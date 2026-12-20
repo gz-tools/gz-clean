@@ -1,0 +1,108 @@
+// "Startup" page: programs that open with Windows.
+
+import { ListView, Spinner, Switch } from "std-widgets.slint";
+import { Theme, Icons } from "../theme.slint";
+import { Card, Icon, PageHeader, InfoBar, Badge, Avatar, EmptyState, IconButton } from "../components.slint";
+import { Startup, StartupItem } from "../globals.slint";
+
+component StartupRow inherits Rectangle {
+    in property <StartupItem> item;
+    height: 62px;
+    border-radius: 6px;
+    background: touch.has-hover ? Theme.subtle : transparent;
+    touch := TouchArea { }
+    HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 16px;
+        spacing: 14px;
+        Avatar {
+            icon: root.item.icon;
+            has-icon: root.item.has-icon;
+            initial: root.item.initial;
+            tint: root.item.color;
+            cross-axis-self-alignment: center;
+            opacity: root.item.enabled ? 1 : 0.5;
+        }
+        VerticalLayout {
+            alignment: center;
+            spacing: 3px;
+            horizontal-stretch: 1;
+            Text {
+                text: root.item.name;
+                font-size: 14px;
+                color: root.item.enabled ? Theme.text : Theme.text2;
+                overflow: elide;
+            }
+            Text {
+                text: root.item.command;
+                font-size: 11px;
+                color: Theme.text3;
+                overflow: elide;
+            }
+        }
+        Badge {
+            text: root.item.source;
+            cross-axis-self-alignment: center;
+        }
+        IconButton {
+            icon: Icons.folder-open;
+            tooltip: @tr("Show in Explorer");
+            cross-axis-self-alignment: center;
+            clicked => { Startup.reveal(root.item.id); }
+        }
+        Switch {
+            checked: root.item.enabled;
+            cross-axis-self-alignment: center;
+            toggled => { Startup.toggle(root.item.id, self.checked); }
+        }
+    }
+}
+
+export component StartupPage inherits Rectangle {
+    VerticalLayout {
+        padding: 32px;
+        padding-top: 28px;
+        spacing: 16px;
+        HorizontalLayout {
+            spacing: 12px;
+            PageHeader {
+                horizontal-stretch: 1;
+                title: @tr("Startup");
+                subtitle: @tr("Programs that open by themselves when you turn on your computer. Turning them off makes Windows start faster. Nothing is uninstalled.");
+            }
+            IconButton {
+                icon: Icons.refresh;
+                tooltip: @tr("Refresh");
+                clicked => { Startup.refresh(); }
+            }
+        }
+        if Startup.message != "": InfoBar {
+            kind: Startup.message-kind;
+            text: Startup.message;
+            closed => { Startup.dismiss-message(); }
+        }
+        if Startup.summary != "": Text {
+            text: Startup.summary;
+            font-size: 13px;
+            color: Theme.text2;
+        }
+        Card {
+            vertical-stretch: 1;
+            if Startup.loading: Spinner {
+                indeterminate: true;
+                width: 40px;
+                height: 40px;
+            }
+            if !Startup.loading && Startup.items.length == 0: EmptyState {
+                icon: Icons.rocket;
+                title: @tr("Nothing starts with Windows");
+                text: @tr("No programs are set to open when you sign in.");
+            }
+            if !Startup.loading: ListView {
+                for item in Startup.items: StartupRow {
+                    item: item;
+                }
+            }
+        }
+    }
+}

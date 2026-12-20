@@ -1,0 +1,251 @@
+// "Duplicates" page: identical files you can remove.
+
+import { Button, CheckBox, ComboBox, ListView, ProgressIndicator } from "std-widgets.slint";
+import { Theme, Icons } from "../theme.slint";
+import { Card, Icon, PageHeader, InfoBar, Dialog, EmptyState, IconButton } from "../components.slint";
+import { Dupes, DupeRow } from "../globals.slint";
+
+component Row inherits Rectangle {
+    in property <DupeRow> data;
+    in property <int> index;
+    height: root.data.header ? 44px : 48px;
+    border-radius: 6px;
+    background: !root.data.header && touch.has-hover ? Theme.subtle : transparent;
+    touch := TouchArea {
+        enabled: !root.data.header;
+        clicked => { Dupes.toggle(root.index); }
+    }
+    if root.data.header: HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 16px;
+        padding-top: 12px;
+        spacing: 10px;
+        Icon {
+            source: Icons.copy;
+            width: 16px;
+            height: 16px;
+            tint: Theme.accent;
+            cross-axis-self-alignment: center;
+        }
+        Text {
+            text: root.data.title;
+            font-size: 13px;
+            font-weight: 600;
+            color: Theme.text;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+        }
+        Text {
+            text: root.data.detail;
+            font-size: 12px;
+            color: Theme.text2;
+            vertical-alignment: center;
+        }
+    }
+    if !root.data.header: HorizontalLayout {
+        padding-left: 30px;
+        padding-right: 16px;
+        spacing: 12px;
+        CheckBox {
+            checked: root.data.checked;
+            width: 24px;
+            cross-axis-self-alignment: center;
+            toggled => { Dupes.toggle(root.index); }
+        }
+        VerticalLayout {
+            alignment: center;
+            spacing: 2px;
+            horizontal-stretch: 1;
+            Text {
+                text: root.data.title;
+                font-size: 13px;
+                color: Theme.text;
+                overflow: elide;
+            }
+            Text {
+                text: root.data.detail;
+                font-size: 11px;
+                color: Theme.text3;
+                overflow: elide;
+            }
+        }
+        IconButton {
+            icon: Icons.folder-open;
+            tooltip: @tr("Show in Explorer");
+            cross-axis-self-alignment: center;
+            clicked => { Dupes.reveal(root.index); }
+        }
+    }
+}
+
+export component DupesPage inherits Rectangle {
+    property <bool> confirm;
+
+    VerticalLayout {
+        padding: 32px;
+        padding-top: 28px;
+        spacing: 16px;
+        PageHeader {
+            title: @tr("Duplicates");
+            subtitle: @tr("Find identical files and keep just one copy. Program and Windows folders are never searched.");
+        }
+
+        Card {
+            height: 64px;
+            HorizontalLayout {
+                padding-left: 16px;
+                padding-right: 16px;
+                spacing: 12px;
+                Icon {
+                    source: Icons.folder;
+                    tint: Theme.text2;
+                    cross-axis-self-alignment: center;
+                }
+                VerticalLayout {
+                    alignment: center;
+                    horizontal-stretch: 1;
+                    Text {
+                        text: @tr("Search in");
+                        font-size: 11px;
+                        color: Theme.text3;
+                    }
+                    Text {
+                        text: Dupes.folder;
+                        font-size: 13px;
+                        color: Theme.text;
+                        overflow: elide;
+                    }
+                }
+                Button {
+                    text: @tr("Change…");
+                    enabled: Dupes.state != 1 && Dupes.state != 3;
+                    cross-axis-self-alignment: center;
+                    clicked => { Dupes.choose-folder(); }
+                }
+                ComboBox {
+                    width: 150px;
+                    cross-axis-self-alignment: center;
+                    enabled: Dupes.state != 1 && Dupes.state != 3;
+                    model: [@tr("Over 100 KB"), @tr("Over 1 MB"), @tr("Over 10 MB"), @tr("Over 100 MB")];
+                    current-index: Dupes.min-size-index;
+                    selected => { Dupes.min-size-index = self.current-index; }
+                }
+                if Dupes.state != 1: Button {
+                    text: @tr("Search");
+                    icon: Icons.search;
+                    colorize-icon: true;
+                    primary: true;
+                    enabled: Dupes.state != 3;
+                    cross-axis-self-alignment: center;
+                    clicked => { Dupes.scan(); }
+                }
+                if Dupes.state == 1: Button {
+                    text: @tr("Cancel");
+                    cross-axis-self-alignment: center;
+                    clicked => { Dupes.cancel(); }
+                }
+            }
+        }
+
+        if Dupes.message != "": InfoBar {
+            kind: Dupes.message-kind;
+            text: Dupes.message;
+            closed => { Dupes.dismiss-message(); }
+        }
+
+        if Dupes.state == 1: VerticalLayout {
+            spacing: 8px;
+            ProgressIndicator {
+                progress: Dupes.progress;
+                indeterminate: Dupes.indeterminate;
+            }
+            Text {
+                text: Dupes.progress-text;
+                font-size: 12px;
+                color: Theme.text2;
+            }
+        }
+
+        if Dupes.state == 2 && Dupes.rows.length > 0: HorizontalLayout {
+            spacing: 8px;
+            Text {
+                text: Dupes.summary;
+                font-size: 14px;
+                font-weight: 600;
+                color: Theme.text;
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+            }
+            Button {
+                text: @tr("Keep oldest");
+                clicked => { Dupes.auto-select(0); }
+            }
+            Button {
+                text: @tr("Keep newest");
+                clicked => { Dupes.auto-select(1); }
+            }
+            Button {
+                text: @tr("Select none");
+                clicked => { Dupes.auto-select(2); }
+            }
+        }
+
+        Card {
+            vertical-stretch: 1;
+            if Dupes.state == 0: EmptyState {
+                icon: Icons.copy;
+                title: @tr("Look for duplicate files");
+                text: @tr("Choose a folder and press Search.");
+            }
+            if Dupes.state == 2 && Dupes.rows.length == 0: EmptyState {
+                icon: Icons.circle-check;
+                title: @tr("No duplicates found");
+                text: @tr("Every file in this folder is unique.");
+            }
+            if Dupes.state >= 2 && Dupes.rows.length > 0: ListView {
+                for row[i] in Dupes.rows: Row {
+                    data: row;
+                    index: i;
+                }
+            }
+        }
+
+        if Dupes.state >= 2 && Dupes.selected-count > 0: Card {
+            height: 64px;
+            HorizontalLayout {
+                padding-left: 20px;
+                padding-right: 16px;
+                spacing: 16px;
+                Text {
+                    text: Dupes.selected-summary;
+                    font-size: 14px;
+                    font-weight: 600;
+                    color: Theme.text;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                }
+                Button {
+                    text: @tr("Move to Recycle Bin");
+                    icon: Icons.trash;
+                    colorize-icon: true;
+                    primary: true;
+                    enabled: Dupes.state == 2;
+                    cross-axis-self-alignment: center;
+                    clicked => { root.confirm = true; }
+                }
+            }
+        }
+    }
+
+    if root.confirm: Dialog {
+        title: @tr("Move duplicates to the Recycle Bin?");
+        message: Dupes.selected-summary + ". " + @tr("At least one copy of every file is always kept.");
+        confirm-text: @tr("Move to Recycle Bin");
+        cancel-text: @tr("Cancel");
+        confirmed => {
+            root.confirm = false;
+            Dupes.delete-selected();
+        }
+        cancelled => { root.confirm = false; }
+    }
+}

@@ -1,0 +1,314 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: es\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "Space"
+msgstr "Espacio"
+
+msgid "Clean up"
+msgstr "Limpieza"
+
+msgid "Programs"
+msgstr "Programas"
+
+msgid "Startup"
+msgstr "Inicio"
+
+msgid "Duplicates"
+msgstr "Duplicados"
+
+msgid "Settings"
+msgstr "Ajustes"
+
+msgid "Free up space safely. Nothing important is deleted: your documents, photos and passwords are not touched."
+msgstr "Libera espacio de forma segura. No se borra nada importante: tus documentos, fotos y contraseñas no se tocan."
+
+msgid "Analyze to see how much space you can free."
+msgstr "Analiza para ver cuánto espacio puedes liberar."
+
+msgid "Analyzing…"
+msgstr "Analizando…"
+
+msgid "Cleaning…"
+msgstr "Limpiando…"
+
+msgid "Selected: {}"
+msgstr "Seleccionado: {}"
+
+msgid "Analyze"
+msgstr "Analizar"
+
+msgid "Analyze again"
+msgstr "Volver a analizar"
+
+msgid "Clean now"
+msgstr "Limpiar ahora"
+
+msgid "Clean up now?"
+msgstr "¿Limpiar ahora?"
+
+msgid "{} will be freed. Old downloads go to the Recycle Bin; everything else is deleted. Close your browsers first so their cache can be removed."
+msgstr "Se liberarán {}. Las descargas antiguas van a la Papelera; lo demás se borra. Cierra los navegadores antes para que se pueda borrar su caché."
+
+msgid "Cancel"
+msgstr "Cancelar"
+
+msgid "Show in Explorer"
+msgstr "Mostrar en el Explorador"
+
+msgid "Find identical files and keep just one copy. Program and Windows folders are never searched."
+msgstr "Encuentra archivos idénticos y quédate con una sola copia. Nunca se buscan en las carpetas de programas ni de Windows."
+
+msgid "Search in"
+msgstr "Buscar en"
+
+msgid "Change…"
+msgstr "Cambiar…"
+
+msgid "Over 100 KB"
+msgstr "Más de 100 KB"
+
+msgid "Over 1 MB"
+msgstr "Más de 1 MB"
+
+msgid "Over 10 MB"
+msgstr "Más de 10 MB"
+
+msgid "Over 100 MB"
+msgstr "Más de 100 MB"
+
+msgid "Search"
+msgstr "Buscar"
+
+msgid "Keep oldest"
+msgstr "Conservar el más antiguo"
+
+msgid "Keep newest"
+msgstr "Conservar el más reciente"
+
+msgid "Select none"
+msgstr "No seleccionar ninguno"
+
+msgid "Look for duplicate files"
+msgstr "Busca archivos duplicados"
+
+msgid "Choose a folder and press Search."
+msgstr "Elige una carpeta y pulsa Buscar."
+
+msgid "No duplicates found"
+msgstr "No hay duplicados"
+
+msgid "Every file in this folder is unique."
+msgstr "Todos los archivos de esta carpeta son únicos."
+
+msgid "Move to Recycle Bin"
+msgstr "Mover a la Papelera"
+
+msgid "Move duplicates to the Recycle Bin?"
+msgstr "¿Mover los duplicados a la Papelera?"
+
+msgid "At least one copy of every file is always kept."
+msgstr "Siempre se conserva al menos una copia de cada archivo."
+
+msgid "Store"
+msgstr "Store"
+
+msgid "Silent"
+msgstr "Silencioso"
+
+msgid "Safe"
+msgstr "Seguro"
+
+msgid "Probable"
+msgstr "Probable"
+
+msgid "Check first"
+msgstr "Revisar"
+
+msgid "Refresh"
+msgstr "Actualizar"
+
+msgid "Search programs"
+msgstr "Buscar programas"
+
+msgid "All programs"
+msgstr "Todos los programas"
+
+msgid "Desktop programs"
+msgstr "Programas de escritorio"
+
+msgid "Store apps"
+msgstr "Apps de la Store"
+
+msgid "Sort by name"
+msgstr "Ordenar por nombre"
+
+msgid "Sort by size"
+msgstr "Ordenar por tamaño"
+
+msgid "Sort by date"
+msgstr "Ordenar por fecha"
+
+msgid "Looking for installed programs…"
+msgstr "Buscando programas instalados…"
+
+msgid "No programs found"
+msgstr "No se encontraron programas"
+
+msgid "Try another search."
+msgstr "Prueba con otra búsqueda."
+
+msgid "{} selected · {}"
+msgstr "{} seleccionados · {}"
+
+msgid "Clear"
+msgstr "Quitar selección"
+
+msgid "Uninstall"
+msgstr "Desinstalar"
+
+msgid "If an uninstall window appears, follow its steps. gz-clean waits for each program before starting the next one."
+msgstr "Si aparece una ventana de desinstalación, sigue sus pasos. gz-clean espera a que termine cada programa antes de empezar con el siguiente."
+
+msgid "Done"
+msgstr "Listo"
+
+msgid "Leftovers found"
+msgstr "Restos encontrados"
+
+msgid "Folders go to the Recycle Bin and registry keys are backed up before deletion, so you can undo this. Items marked \"Check first\" might belong to another program."
+msgstr "Las carpetas van a la Papelera y se hace una copia de seguridad de las claves del registro antes de borrarlas, así que puedes deshacerlo. Lo marcado como \"Revisar\" podría ser de otro programa."
+
+msgid "Select safe ones"
+msgstr "Seleccionar los seguros"
+
+msgid "Select all"
+msgstr "Seleccionar todo"
+
+msgid "Skip"
+msgstr "Omitir"
+
+msgid "Delete selected ({})"
+msgstr "Eliminar seleccionados ({})"
+
+msgid "Uninstall 1 program?"
+msgstr "¿Desinstalar 1 programa?"
+
+msgid "Uninstall {} programs?"
+msgstr "¿Desinstalar {} programas?"
+
+msgid "The program will be removed from your computer. Afterwards gz-clean will look for leftovers."
+msgstr "El programa se quitará del ordenador. Después gz-clean buscará los restos que deje."
+
+msgid "The programs will be removed one after another. Afterwards gz-clean will look for leftovers."
+msgstr "Los programas se quitarán uno detrás de otro. Después gz-clean buscará los restos que dejen."
+
+msgid "Could not create a restore point"
+msgstr "No se pudo crear un punto de restauración"
+
+msgid "Windows could not create a System Restore point ({}). It is usually because System Protection is turned off. Continue without it?"
+msgstr "Windows no pudo crear un punto de restauración ({}). Normalmente es porque la Protección del sistema está desactivada. ¿Continuar sin él?"
+
+msgid "Continue"
+msgstr "Continuar"
+
+msgid "Language"
+msgstr "Idioma"
+
+msgid "Same as Windows"
+msgstr "Igual que Windows"
+
+msgid "Theme"
+msgstr "Tema"
+
+msgid "Light"
+msgstr "Claro"
+
+msgid "Dark"
+msgstr "Oscuro"
+
+msgid "Create a restore point before uninstalling"
+msgstr "Crear un punto de restauración antes de desinstalar"
+
+msgid "If something goes wrong, Windows can go back to how it was. Takes a few seconds more."
+msgstr "Si algo sale mal, Windows puede volver a como estaba. Tarda unos segundos más."
+
+msgid "Uninstall silently when possible"
+msgstr "Desinstalar en silencio cuando se pueda"
+
+msgid "Programs that support it are removed without showing their uninstall wizard."
+msgstr "Los programas que lo permiten se quitan sin mostrar su asistente de desinstalación."
+
+msgid "About"
+msgstr "Acerca de"
+
+msgid "Free and open source software (MIT license)."
+msgstr "Software libre y de código abierto (licencia MIT)."
+
+msgid "Running as administrator."
+msgstr "Funcionando como administrador."
+
+msgid "Not running as administrator: fast scans and some uninstalls are not available."
+msgstr "No funciona como administrador: el análisis rápido y algunas desinstalaciones no están disponibles."
+
+msgid "Icons by Lucide (ISC license)."
+msgstr "Iconos de Lucide (licencia ISC)."
+
+msgid "Fast scan"
+msgstr "Análisis rápido"
+
+msgid "See what is taking up space on your computer."
+msgstr "Descubre qué ocupa espacio en tu ordenador."
+
+msgid "gz-clean is not running as administrator. Scans will work, but more slowly."
+msgstr "gz-clean no funciona como administrador. Los análisis funcionarán, pero más despacio."
+
+msgid "Analyze a single folder"
+msgstr "Analizar una sola carpeta"
+
+msgid "Choose folder…"
+msgstr "Elegir carpeta…"
+
+msgid "Analyzing {}"
+msgstr "Analizando {}"
+
+msgid "files"
+msgstr "archivos"
+
+msgid "found"
+msgstr "encontrados"
+
+msgid "Choose another drive"
+msgstr "Elegir otro disco"
+
+msgid "Up one level"
+msgstr "Subir un nivel"
+
+msgid "Contents"
+msgstr "Contenido"
+
+msgid "This folder is empty"
+msgstr "Esta carpeta está vacía"
+
+msgid "Open"
+msgstr "Abrir"
+
+msgid "Delete"
+msgstr "Borrar"
+
+msgid "Move to the Recycle Bin?"
+msgstr "¿Mover a la Papelera?"
+
+msgid "\"{}\" ({}) will be moved to the Recycle Bin. You can restore it from there if you change your mind."
+msgstr "\"{}\" ({}) se moverá a la Papelera. Puedes recuperarlo desde allí si cambias de idea."
+
+msgid "Programs that open by themselves when you turn on your computer. Turning them off makes Windows start faster. Nothing is uninstalled."
+msgstr "Programas que se abren solos al encender el ordenador. Desactivarlos hace que Windows arranque más rápido. No se desinstala nada."
+
+msgid "Nothing starts with Windows"
+msgstr "Nada se abre al iniciar Windows"
+
+msgid "No programs are set to open when you sign in."
+msgstr "Ningún programa está configurado para abrirse al iniciar sesión."

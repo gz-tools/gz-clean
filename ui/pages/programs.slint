@@ -1,0 +1,441 @@
+// "Programs" page: batch uninstaller with leftover cleanup.
+
+import { Button, CheckBox, ComboBox, ListView, Spinner, ProgressIndicator, Switch } from "std-widgets.slint";
+import { Theme, Icons } from "../theme.slint";
+import { Card, Icon, PageHeader, InfoBar, Dialog, Badge, Avatar, SearchBox, EmptyState, IconButton } from "../components.slint";
+import { Programs, ProgramItem, LeftoverItem } from "../globals.slint";
+
+component ProgramRow inherits Rectangle {
+    in property <ProgramItem> item;
+    callback toggled;
+    height: 60px;
+    border-radius: 6px;
+    background: root.item.checked ? Theme.subtle-hover : touch.has-hover ? Theme.subtle : transparent;
+    touch := TouchArea {
+        clicked => { root.toggled(); }
+    }
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 16px;
+        spacing: 14px;
+        CheckBox {
+            checked: root.item.checked;
+            width: 24px;
+            cross-axis-self-alignment: center;
+            toggled => { root.toggled(); }
+        }
+        Avatar {
+            icon: root.item.icon;
+            has-icon: root.item.has-icon;
+            initial: root.item.initial;
+            tint: root.item.color;
+            cross-axis-self-alignment: center;
+        }
+        VerticalLayout {
+            alignment: center;
+            spacing: 3px;
+            horizontal-stretch: 1;
+            HorizontalLayout {
+                spacing: 8px;
+                Text {
+                    text: root.item.name;
+                    font-size: 14px;
+                    color: Theme.text;
+                    overflow: elide;
+                    horizontal-stretch: 1;
+                }
+            }
+            Text {
+                text: root.item.version != "" ? root.item.publisher + "  ·  " + root.item.version : root.item.publisher;
+                font-size: 12px;
+                color: Theme.text2;
+                overflow: elide;
+            }
+        }
+        if root.item.store: Badge {
+            text: @tr("Store");
+            cross-axis-self-alignment: center;
+        }
+        if root.item.quiet: Badge {
+            text: @tr("Silent");
+            fg: Theme.success;
+            bg: Theme.success-bg;
+            cross-axis-self-alignment: center;
+        }
+        Text {
+            text: root.item.size;
+            font-size: 13px;
+            color: Theme.text;
+            vertical-alignment: center;
+            horizontal-alignment: right;
+            width: 80px;
+        }
+        Text {
+            text: root.item.date;
+            font-size: 12px;
+            color: Theme.text2;
+            vertical-alignment: center;
+            horizontal-alignment: right;
+            width: 86px;
+        }
+    }
+}
+
+component QueueRow inherits Rectangle {
+    in property <ProgramItem> item;
+    height: 56px;
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 16px;
+        spacing: 14px;
+        Avatar {
+            icon: root.item.icon;
+            has-icon: root.item.has-icon;
+            initial: root.item.initial;
+            tint: root.item.color;
+            cross-axis-self-alignment: center;
+        }
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 1;
+            spacing: 2px;
+            Text {
+                text: root.item.name;
+                font-size: 14px;
+                color: Theme.text;
+                overflow: elide;
+            }
+            Text {
+                text: root.item.status-text;
+                font-size: 12px;
+                color: root.item.status == 4 || root.item.status == 3 ? Theme.danger : Theme.text2;
+                overflow: elide;
+            }
+        }
+        if root.item.status == 1: Spinner {
+            indeterminate: true;
+            width: 22px;
+            height: 22px;
+            cross-axis-self-alignment: center;
+        }
+        if root.item.status == 2: Icon {
+            source: Icons.circle-check;
+            tint: Theme.success;
+            cross-axis-self-alignment: center;
+        }
+        if root.item.status == 3: Icon {
+            source: Icons.alert;
+            tint: Theme.warning;
+            cross-axis-self-alignment: center;
+        }
+        if root.item.status == 4: Icon {
+            source: Icons.circle-x;
+            tint: Theme.danger;
+            cross-axis-self-alignment: center;
+        }
+        if root.item.status == 0: Icon {
+            source: Icons.hourglass;
+            tint: Theme.text3;
+            cross-axis-self-alignment: center;
+        }
+    }
+}
+
+component LeftoverRow inherits Rectangle {
+    in property <LeftoverItem> item;
+    callback toggled;
+    height: 54px;
+    border-radius: 6px;
+    background: touch.has-hover ? Theme.subtle : transparent;
+    touch := TouchArea {
+        clicked => { root.toggled(); }
+    }
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 16px;
+        spacing: 12px;
+        CheckBox {
+            checked: root.item.checked;
+            width: 24px;
+            cross-axis-self-alignment: center;
+            toggled => { root.toggled(); }
+        }
+        Icon {
+            source: root.item.kind == 2 ? Icons.settings : root.item.kind == 1 ? Icons.file : Icons.folder;
+            width: 18px;
+            height: 18px;
+            tint: Theme.text2;
+            cross-axis-self-alignment: center;
+        }
+        VerticalLayout {
+            alignment: center;
+            spacing: 2px;
+            horizontal-stretch: 1;
+            Text {
+                text: root.item.path;
+                font-size: 13px;
+                color: Theme.text;
+                overflow: elide;
+            }
+            Text {
+                text: root.item.program;
+                font-size: 11px;
+                color: Theme.text3;
+                overflow: elide;
+            }
+        }
+        Badge {
+            cross-axis-self-alignment: center;
+            text: root.item.confidence == 0 ? @tr("Safe") : root.item.confidence == 1 ? @tr("Probable") : @tr("Check first");
+            fg: root.item.confidence == 0 ? Theme.success : root.item.confidence == 1 ? Theme.warning : Theme.text2;
+            bg: root.item.confidence == 0 ? Theme.success-bg : root.item.confidence == 1 ? Theme.warning-bg : Theme.neutral-bg;
+        }
+        Text {
+            text: root.item.size;
+            font-size: 12px;
+            color: Theme.text2;
+            vertical-alignment: center;
+            horizontal-alignment: right;
+            width: 70px;
+        }
+    }
+}
+
+export component ProgramsPage inherits Rectangle {
+    property <bool> confirm;
+
+    // ---- list ------------------------------------------------------------------
+    if Programs.state == 0 || Programs.state == 1: VerticalLayout {
+        padding: 32px;
+        padding-top: 28px;
+        spacing: 16px;
+        HorizontalLayout {
+            spacing: 12px;
+            PageHeader {
+                horizontal-stretch: 1;
+                title: @tr("Programs");
+                subtitle: Programs.count-label;
+            }
+            IconButton {
+                icon: Icons.refresh;
+                tooltip: @tr("Refresh");
+                enabled: Programs.state == 1;
+                clicked => { Programs.refresh(); }
+            }
+        }
+
+        if Programs.message != "": InfoBar {
+            kind: Programs.message-kind;
+            text: Programs.message;
+            closed => { Programs.dismiss-message(); }
+        }
+
+        HorizontalLayout {
+            spacing: 10px;
+            SearchBox {
+                horizontal-stretch: 1;
+                placeholder: @tr("Search programs");
+                text: Programs.search;
+                edited(t) => {
+                    Programs.search = t;
+                    Programs.search-changed(t);
+                }
+            }
+            ComboBox {
+                width: 210px;
+                model: [@tr("All programs"), @tr("Desktop programs"), @tr("Store apps")];
+                current-index: Programs.filter;
+                selected => {
+                    Programs.filter = self.current-index;
+                    Programs.filter-changed(self.current-index);
+                }
+            }
+            ComboBox {
+                width: 210px;
+                model: [@tr("Sort by name"), @tr("Sort by size"), @tr("Sort by date")];
+                current-index: Programs.sort;
+                selected => {
+                    Programs.sort = self.current-index;
+                    Programs.sort-changed(self.current-index);
+                }
+            }
+        }
+
+        Card {
+            vertical-stretch: 1;
+            if Programs.state == 0: VerticalLayout {
+                alignment: center;
+                spacing: 12px;
+                Spinner {
+                    indeterminate: true;
+                    width: 40px;
+                    height: 40px;
+                    cross-axis-self-alignment: center;
+                }
+                Text {
+                    text: @tr("Looking for installed programs…");
+                    color: Theme.text2;
+                    horizontal-alignment: center;
+                }
+            }
+            if Programs.state == 1 && Programs.items.length == 0: EmptyState {
+                icon: Icons.package;
+                title: @tr("No programs found");
+                text: Programs.search != "" ? @tr("Try another search.") : "";
+            }
+            if Programs.state == 1: ListView {
+                for item in Programs.items: ProgramRow {
+                    item: item;
+                    toggled => { Programs.toggle(item.id); }
+                }
+            }
+        }
+
+        if Programs.selected-count > 0: Card {
+            height: 64px;
+            background: Theme.card;
+            HorizontalLayout {
+                padding-left: 20px;
+                padding-right: 16px;
+                spacing: 16px;
+                Text {
+                    text: @tr("{} selected · {}", Programs.selected-count, Programs.selected-size);
+                    font-size: 14px;
+                    font-weight: 600;
+                    color: Theme.text;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                }
+                Button {
+                    text: @tr("Clear");
+                    cross-axis-self-alignment: center;
+                    clicked => { Programs.clear-selection(); }
+                }
+                Button {
+                    text: @tr("Uninstall");
+                    icon: Icons.trash;
+                    colorize-icon: true;
+                    primary: true;
+                    cross-axis-self-alignment: center;
+                    clicked => { root.confirm = true; }
+                }
+            }
+        }
+    }
+
+    // ---- uninstalling / searching leftovers ---------------------------------------
+    if Programs.state == 2 || Programs.state == 4: VerticalLayout {
+        padding: 32px;
+        padding-top: 28px;
+        spacing: 16px;
+        PageHeader {
+            title: Programs.progress-title;
+            subtitle: Programs.progress-detail;
+        }
+        ProgressIndicator {
+            progress: Programs.progress;
+            indeterminate: Programs.state == 4;
+        }
+        if Programs.state == 2 && Programs.working && !Programs.ask-no-restore: InfoBar {
+            kind: 0;
+            closable: false;
+            text: @tr("If an uninstall window appears, follow its steps. gz-clean waits for each program before starting the next one.");
+        }
+        Card {
+            vertical-stretch: 1;
+            ListView {
+                for item in Programs.queue: QueueRow {
+                    item: item;
+                }
+            }
+        }
+        if !Programs.working && Programs.state == 2: HorizontalLayout {
+            alignment: end;
+            Button {
+                text: @tr("Done");
+                primary: true;
+                clicked => { Programs.finish(); }
+            }
+        }
+    }
+
+    // ---- leftovers ---------------------------------------------------------------
+    if Programs.state == 3: VerticalLayout {
+        padding: 32px;
+        padding-top: 28px;
+        spacing: 16px;
+        PageHeader {
+            title: @tr("Leftovers found");
+            subtitle: Programs.leftovers-summary;
+        }
+        InfoBar {
+            kind: 0;
+            closable: false;
+            text: @tr("Folders go to the Recycle Bin and registry keys are backed up before deletion, so you can undo this. Items marked \"Check first\" might belong to another program.");
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            alignment: start;
+            Button {
+                text: @tr("Select safe ones");
+                clicked => { Programs.select-leftovers(0); }
+            }
+            Button {
+                text: @tr("Select all");
+                clicked => { Programs.select-leftovers(1); }
+            }
+            Button {
+                text: @tr("Select none");
+                clicked => { Programs.select-leftovers(2); }
+            }
+        }
+        Card {
+            vertical-stretch: 1;
+            ListView {
+                for item in Programs.leftovers: LeftoverRow {
+                    item: item;
+                    toggled => { Programs.toggle-leftover(item.id); }
+                }
+            }
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            alignment: end;
+            Button {
+                text: @tr("Skip");
+                enabled: !Programs.working;
+                clicked => { Programs.skip-leftovers(); }
+            }
+            Button {
+                text: @tr("Delete selected ({})", Programs.leftovers-selected);
+                icon: Icons.trash;
+                colorize-icon: true;
+                primary: true;
+                enabled: Programs.leftovers-selected > 0 && !Programs.working;
+                clicked => { Programs.delete-leftovers(); }
+            }
+        }
+    }
+
+    if root.confirm: Dialog {
+        title: Programs.selected-count == 1 ? @tr("Uninstall 1 program?") : @tr("Uninstall {} programs?", Programs.selected-count);
+        message: Programs.selected-count == 1 ? @tr("The program will be removed from your computer. Afterwards gz-clean will look for leftovers.") : @tr("The programs will be removed one after another. Afterwards gz-clean will look for leftovers.");
+        confirm-text: @tr("Uninstall");
+        cancel-text: @tr("Cancel");
+        danger: true;
+        confirmed => {
+            root.confirm = false;
+            Programs.uninstall(true);
+        }
+        cancelled => { root.confirm = false; }
+    }
+
+    if Programs.ask-no-restore: Dialog {
+        title: @tr("Could not create a restore point");
+        message: @tr("Windows could not create a System Restore point ({}). It is usually because System Protection is turned off. Continue without it?", Programs.no-restore-reason);
+        confirm-text: @tr("Continue");
+        cancel-text: @tr("Cancel");
+        confirmed => { Programs.continue-without-restore(true); }
+        cancelled => { Programs.continue-without-restore(false); }
+    }
+}

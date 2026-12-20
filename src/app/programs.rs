@@ -1,0 +1,625 @@
+//! "Programs" page: list, search, batch uninstall and leftovers.
+
+use std::cell::RefCell;
+use std::collections::{HashMap, HashSet};
+use std::sync::mpsc;
+
+use slint::ComponentHandle;
+
+use super::{icon_image, initial, model, name_color, set_row};
+use crate::i18n::tx;
+use crate::programs::leftovers::{self, Confidence, Leftover};
+use crate::programs::uninstall::{self, Outcome};
+use crate::programs::{self, Kind, Program};
+use crate::sys::{self, IconData, RestorePoint};
+use crate::{fmt, AppWindow, LeftoverItem, ProgramItem, Programs, Settings};
+
+#[derive(Default)]
+struct State {
+    all: Vec<Program>,
+    quiet: Vec<bool>,
+    icons: HashMap<usize, slint::Image>,
+    checked: HashSet<String>,
+    /// Indices into `all` currently shown, in display order.
+    visible: Vec<usize>,
+    /// Indices into `all` being uninstalled.
+    queue: Vec<usize>,
+    leftovers: Vec<Leftover>,
+    left_checked: Vec<bool>,
+    restore_answer: Option<mpsc::Sender<bool>>,
+    generation: u64,
+}
+
+thread_local! {
+    static STATE: RefCell<State> = RefCell::new(State::default());
+}
+
+fn with<R>(f: impl FnOnce(&mut State) -> R) -> R {
+    STATE.with(|s| f(&mut s.borrow_mut()))
+}
+
+pub fn init(app: &AppWindow) {
+    let g = app.global::<Programs>();
+    g.set_state(0);
+
+    let w = app.as_weak();
+    g.on_refresh(move || {
+        if let Some(app) = w.upgrade() {
+            load(&app);
+        }
+    });
+    let w = app.as_weak();
+    g.on_search_changed(move |_| {
+        if let Some(app) = w.upgrade() {
+            rebuild(&app);
+        }
+    });
+    let w = app.as_weak();
+    g.on_sort_changed(move |_| {
+        if let Some(app) = w.upgrade() {
+            rebuild(&app);
+        }
+    });
+    let w = app.as_weak();
+    g.on_filter_changed(move |_| {
+        if let Some(app) = w.upgrade() {
+            rebuild(&app);
+        }
+    });
+    let w = app.as_weak();
+    g.on_toggle(move |id| {
+        let Some(app) = w.upgrade() else { return };
+        let now = with(|s| {
+            let key = s.all.get(id as usize)?.key();
+            let on = !s.checked.remove(&key);
+            if on {
+                s.checked.insert(key);
+            }
+            let row = s.visible.iter().position(|&v| v == id as usize)?;
+            Some((row, on))
+        });
+        if let Some((row, on)) = now {
+            set_row(&app.global::<Programs>().get_items(), row, |it| it.checked = on);
+        }
+        update_selection(&app);
+    });
+    let w = app.as_weak();
+    g.on_clear_selection(move || {
+        let Some(app) = w.upgrade() else { return };
+        with(|s| s.checked.clear());
+        rebuild(&app);
+    });
+    let w = app.as_weak();
+    g.on_uninstall(move |_| {
+        if let Some(app) = w.upgrade() {
+            start_uninstall(&app);
+        }
+    });
+    let w = app.as_weak();
+    g.on_continue_without_restore(move |go| {
+        if let Some(app) = w.upgrade() {
+            app.global::<Programs>().set_ask_no_restore(false);
+        }
+        if let Some(tx) = with(|s| s.restore_answer.take()) {
+            let _ = tx.send(go);
+        }
+    });
+    let w = app.as_weak();
+    g.on_toggle_leftover(move |id| {
+        let Some(app) = w.upgrade() else { return };
+        let now = with(|s| {
+            let c = s.left_checked.get_mut(id as usize)?;
+            *c = !*c;
+            Some(*c)
+        });
+        if let Some(c) = now {
+            set_row(&app.global::<Programs>().get_leftovers(), id as usize, |it| it.checked = c);
+            update_leftover_count(&app);
+        }
+    });
+    let w = app.as_weak();
+    g.on_select_leftovers(move |mode| {
+        let Some(app) = w.upgrade() else { return };
+        with(|s| {
+            for (l, c) in s.leftovers.iter().zip(s.left_checked.iter_mut()) {
+                *c = match mode {
+                    0 => l.confidence == Confidence::High,
+                    1 => true,
+                    _ => false,
+                };
+            }
+        });
+        rebuild_leftovers(&app);
+    });
+    let w = app.as_weak();
+    g.on_delete_leftovers(move || {
+        if let Some(app) = w.upgrade() {
+            delete_leftovers(&app);
+        }
+    });
+    let w = app.as_weak();
+    g.on_skip_leftovers(move || {
+        if let Some(app) = w.upgrade() {
+            back_to_list(&app);
+        }
+    });
+    let w = app.as_weak();
+    g.on_finish(move || {
+        if let Some(app) = w.upgrade() {
+            back_to_list(&app);
+        }
+    });
+    let w = app.as_weak();
+    g.on_dismiss_message(move || {
+        if let Some(app) = w.upgrade() {
+            app.global::<Programs>().set_message("".into());
+        }
+    });
+}
+
+/// Loads the program list in the background, then icons and missing sizes.
+pub fn load(app: &AppWindow) {
+    let g = app.global::<Programs>();
+    g.set_state(0);
+    let generation = with(|s| {
+        s.generation += 1;
+        s.generation
+    });
+    let w = app.as_weak();
+    std::thread::spawn(move || {
+        let all = programs::list();
+        let quiet: Vec<bool> = all.iter().map(uninstall::supports_quiet).collect();
+        let list = all.clone();
+        let _ = w.upgrade_in_event_loop(move |app| {
+            with(|s| {
+                s.all = all;
+                s.quiet = quiet;
+                s.icons.clear();
+                let keys: HashSet<String> = s.all.iter().map(Program::key).collect();
+                s.checked.retain(|k| keys.contains(k));
+            });
+            rebuild(&app);
+            app.global::<Programs>().set_state(1);
+        });
+
+        // Icons, a few at a time so they pop in progressively.
+        let mut batch: Vec<(usize, IconData)> = Vec::new();
+        for (i, p) in list.iter().enumerate() {
+            if let Some(d) = load_icon(p) {
+                batch.push((i, d));
+            }
+            if batch.len() >= 24 || i + 1 == list.len() {
+                let send = std::mem::take(&mut batch);
+                let _ = w.upgrade_in_event_loop(move |app| {
+                    if with(|s| s.generation) != generation {
+                        return;
+                    }
+                    with(|s| {
+                        for (i, d) in &send {
+                            s.icons.insert(*i, icon_image(d));
+                        }
+                    });
+                    refresh_icons(&app);
+                });
+            }
+        }
+
+        // Sizes that the registry does not provide.
+        let mut sizes = Vec::new();
+        for (i, p) in list.iter().enumerate() {
+            if p.size == 0 {
+                if let Some(dir) = p.install_location.as_ref().filter(|d| d.is_dir()) {
+                    let size = programs::folder_size(dir);
+                    if size > 0 {
+                        sizes.push((i, size));
+                    }
+                }
+            }
+        }
+        if !sizes.is_empty() {
+            let _ = w.upgrade_in_event_loop(move |app| {
+                if with(|s| s.generation) != generation {
+                    return;
+                }
+                with(|s| {
+                    for (i, size) in sizes {
+                        if let Some(p) = s.all.get_mut(i) {
+                            p.size = size;
+                        }
+                    }
+                });
+                rebuild(&app);
+            });
+        }
+    });
+}
+
+fn load_icon(p: &Program) -> Option<IconData> {
+    if let Some((path, index)) = &p.icon {
+        if let Some(d) = sys::extract_icon(path, *index) {
+            return Some(d);
+        }
+    }
+    let logo = p.logo.as_ref()?;
+    // Store logos are PNG files: let Slint decode them on the UI thread.
+    let bytes = std::fs::read(logo).ok()?;
+    let img = image_from_png(&bytes)?;
+    Some(img)
+}
+
+/// Decodes a Store logo (PNG) off the UI thread.
+fn image_from_png(bytes: &[u8]) -> Option<IconData> {
+    let img = image::load_from_memory_with_format(bytes, image::ImageFormat::Png).ok()?.to_rgba8();
+    let img = if img.width() > 64 {
+        image::imageops::resize(&img, 64, 64 * img.height() / img.width().max(1), image::imageops::FilterType::Triangle)
+    } else {
+        img
+    };
+    Some(IconData { width: img.width(), height: img.height(), rgba: img.into_raw() })
+}
+
+fn program_item(s: &State, i: usize) -> ProgramItem {
+    let p = &s.all[i];
+    let icon = s.icons.get(&i).cloned();
+    ProgramItem {
+        id: i as i32,
+        name: p.name.clone().into(),
+        publisher: p.publisher.clone().into(),
+        version: p.version.clone().into(),
+        size: if p.size > 0 { fmt::size(p.size) } else { String::new() }.into(),
+        date: p.install_date.clone().into(),
+        has_icon: icon.is_some(),
+        icon: icon.unwrap_or_default(),
+        initial: initial(&p.name),
+        color: name_color(&p.name),
+        checked: s.checked.contains(&p.key()),
+        quiet: s.quiet.get(i).copied().unwrap_or(false),
+        store: p.kind == Kind::Store,
+        status: 0,
+        status_text: "".into(),
+    }
+}
+
+/// Applies search, filter and sort, and rebuilds the list model.
+fn rebuild(app: &AppWindow) {
+    let g = app.global::<Programs>();
+    let query = g.get_search().to_lowercase();
+    let filter = g.get_filter();
+    let sort = g.get_sort();
+    let (items, count, shown) = with(|s| {
+        let mut visible: Vec<usize> = (0..s.all.len())
+            .filter(|&i| {
+                let p = &s.all[i];
+                let kind_ok = match filter {
+                    1 => p.kind == Kind::Desktop,
+                    2 => p.kind == Kind::Store,
+                    _ => true,
+                };
+                kind_ok
+                    && (query.is_empty()
+                        || p.name.to_lowercase().contains(&query)
+                        || p.publisher.to_lowercase().contains(&query))
+            })
+            .collect();
+        match sort {
+            1 => visible.sort_by(|&a, &b| s.all[b].size.cmp(&s.all[a].size)),
+            2 => visible.sort_by(|&a, &b| s.all[b].install_date.cmp(&s.all[a].install_date)),
+            _ => visible.sort_by_key(|&i| s.all[i].name.to_lowercase()),
+        }
+        let items: Vec<ProgramItem> = visible.iter().map(|&i| program_item(s, i)).collect();
+        let shown = visible.len();
+        s.visible = visible;
+        (items, s.all.len(), shown)
+    });
+    g.set_items(model(items));
+    let label = if shown == count {
+        format!("{} {}", fmt::count(count as u64), tx("programs installed", "programas instalados"))
+    } else {
+        format!("{} {} {}", fmt::count(shown as u64), tx("of", "de"), fmt::count(count as u64))
+    };
+    g.set_count_label(label.into());
+    update_selection(app);
+}
+
+fn refresh_icons(app: &AppWindow) {
+    let items = app.global::<Programs>().get_items();
+    let updates: Vec<(usize, slint::Image)> = with(|s| {
+        s.visible.iter().enumerate().filter_map(|(row, i)| s.icons.get(i).map(|img| (row, img.clone()))).collect()
+    });
+    for (row, img) in updates {
+        set_row(&items, row, |it| {
+            if !it.has_icon {
+                it.icon = img;
+                it.has_icon = true;
+            }
+        });
+    }
+}
+
+fn update_selection(app: &AppWindow) {
+    let (count, bytes) = with(|s| {
+        let sel: Vec<&Program> = s.all.iter().filter(|p| s.checked.contains(&p.key())).collect();
+        (sel.len(), sel.iter().map(|p| p.size).sum::<u64>())
+    });
+    let g = app.global::<Programs>();
+    g.set_selected_count(count as i32);
+    g.set_selected_size(fmt::size(bytes).into());
+}
+
+fn queue_model(s: &State) -> Vec<ProgramItem> {
+    s.queue
+        .iter()
+        .map(|&i| {
+            let mut it = program_item(s, i);
+            it.status_text = tx("Waiting", "En espera").into();
+            it
+        })
+        .collect()
+}
+
+fn start_uninstall(app: &AppWindow) {
+    let settings = app.global::<Settings>();
+    let quiet = settings.get_quiet_uninstall();
+    let restore = settings.get_restore_point() && cfg!(windows);
+    let (queue, items) = with(|s| {
+        s.queue = s.visible.iter().copied().filter(|&i| s.checked.contains(&s.all[i].key())).collect();
+        // Include selected programs hidden by the current search.
+        for i in 0..s.all.len() {
+            if s.checked.contains(&s.all[i].key()) && !s.queue.contains(&i) {
+                s.queue.push(i);
+            }
+        }
+        (s.queue.iter().map(|&i| s.all[i].clone()).collect::<Vec<_>>(), queue_model(s))
+    });
+    if queue.is_empty() {
+        return;
+    }
+    let n = queue.len();
+    let g = app.global::<Programs>();
+    g.set_queue(model(items));
+    g.set_state(2);
+    g.set_working(true);
+    g.set_progress(0.0);
+    g.set_message("".into());
+    g.set_progress_title(
+        if n == 1 {
+            tx("Uninstalling 1 program", "Desinstalando 1 programa").to_string()
+        } else {
+            format!("{} {n} {}", tx("Uninstalling", "Desinstalando"), tx("programs", "programas"))
+        }
+        .into(),
+    );
+    g.set_progress_detail("".into());
+
+    let (answer_tx, answer_rx) = mpsc::channel();
+    with(|s| s.restore_answer = Some(answer_tx));
+
+    let w = app.as_weak();
+    std::thread::spawn(move || {
+        let ui = |f: Box<dyn FnOnce(&AppWindow) + Send>| {
+            let _ = w.upgrade_in_event_loop(move |app| f(&app));
+        };
+
+        if restore {
+            ui(Box::new(|app| {
+                app.global::<Programs>().set_progress_detail(
+                    tx("Creating a restore point… (this can take a minute)", "Creando un punto de restauración… (puede tardar un minuto)").into(),
+                )
+            }));
+            if let RestorePoint::Failed(reason) = sys::create_restore_point("gz-clean") {
+                ui(Box::new(move |app| {
+                    let g = app.global::<Programs>();
+                    g.set_no_restore_reason(reason.into());
+                    g.set_ask_no_restore(true);
+                }));
+                if !answer_rx.recv().unwrap_or(false) {
+                    ui(Box::new(|app| {
+                        back_to_list(app);
+                    }));
+                    return;
+                }
+            }
+        }
+
+        let mut removed: Vec<Program> = Vec::new();
+        let (mut ok, mut failed) = (0, 0);
+        for (row, p) in queue.iter().enumerate() {
+            let name = p.name.clone();
+            ui(Box::new(move |app| {
+                let g = app.global::<Programs>();
+                g.set_progress_detail(name.into());
+                set_row(&g.get_queue(), row, |it| {
+                    it.status = 1;
+                    it.status_text = tx("Uninstalling…", "Desinstalando…").into();
+                });
+            }));
+            let outcome = uninstall::run(p, quiet);
+            let (status, text): (i32, String) = match &outcome {
+                Outcome::Removed => (2, tx("Uninstalled", "Desinstalado").into()),
+                Outcome::StillInstalled => (
+                    3,
+                    tx(
+                        "Still installed (cancelled, or it needs a restart)",
+                        "Sigue instalado (se canceló o necesita reiniciar)",
+                    )
+                    .into(),
+                ),
+                Outcome::Failed(e) => (4, format!("{} {e}", tx("Error:", "Error:"))),
+            };
+            if outcome == Outcome::Removed {
+                ok += 1;
+                removed.push(p.clone());
+            } else {
+                failed += 1;
+            }
+            let progress = (row + 1) as f32 / n as f32;
+            ui(Box::new(move |app| {
+                let g = app.global::<Programs>();
+                g.set_progress(progress);
+                set_row(&g.get_queue(), row, |it| {
+                    it.status = status;
+                    it.status_text = text.into();
+                });
+            }));
+        }
+
+        // Leftovers of what was actually removed (Store apps clean up after themselves).
+        let desktop: Vec<&Program> = removed.iter().filter(|p| p.kind == Kind::Desktop).collect();
+        let mut found: Vec<Leftover> = Vec::new();
+        if !desktop.is_empty() {
+            ui(Box::new(|app| {
+                let g = app.global::<Programs>();
+                g.set_state(4);
+                g.set_progress_title(tx("Looking for leftovers…", "Buscando restos…").into());
+                g.set_progress_detail(
+                    tx("Checking Program Files, AppData, shortcuts and the registry.", "Revisando Archivos de programa, AppData, accesos directos y el registro.")
+                        .into(),
+                );
+            }));
+            for p in desktop {
+                found.extend(leftovers::find(p));
+            }
+        }
+
+        ui(Box::new(move |app| {
+            let g = app.global::<Programs>();
+            g.set_working(false);
+            let summary = format!(
+                "{ok} {}{}",
+                tx("uninstalled", "desinstalados"),
+                if failed > 0 { format!(", {failed} {}", tx("with problems", "con problemas")) } else { String::new() }
+            );
+            if found.is_empty() {
+                g.set_state(2);
+                g.set_progress_title(tx("Finished", "Terminado").into());
+                g.set_progress_detail(
+                    if ok > 0 {
+                        format!("{summary}. {}", tx("No leftovers found.", "No se encontraron restos."))
+                    } else {
+                        summary
+                    }
+                    .into(),
+                );
+            } else {
+                with(|s| {
+                    s.left_checked = found.iter().map(|l| l.confidence == Confidence::High).collect();
+                    s.leftovers = found;
+                });
+                rebuild_leftovers(app);
+                g.set_state(3);
+            }
+        }));
+    });
+}
+
+fn rebuild_leftovers(app: &AppWindow) {
+    let (items, total) = with(|s| {
+        let items: Vec<LeftoverItem> = s
+            .leftovers
+            .iter()
+            .zip(&s.left_checked)
+            .enumerate()
+            .map(|(i, (l, c))| LeftoverItem {
+                id: i as i32,
+                path: l.display().into(),
+                kind: if l.is_registry() {
+                    2
+                } else if l.is_dir() {
+                    0
+                } else {
+                    1
+                },
+                confidence: l.confidence as i32,
+                size: if l.size > 0 { fmt::size(l.size) } else { String::new() }.into(),
+                program: l.program.clone().into(),
+                checked: *c,
+            })
+            .collect();
+        // Don't count a folder twice when its parent folder is also listed.
+        let total = s
+            .leftovers
+            .iter()
+            .filter(|l| {
+                let leftovers::Target::Path(p) = &l.target else { return true };
+                !s.leftovers.iter().any(|o| matches!(&o.target, leftovers::Target::Path(op) if op != p && p.starts_with(op)))
+            })
+            .map(|l| l.size)
+            .sum::<u64>();
+        (items, total)
+    });
+    let g = app.global::<Programs>();
+    let n = items.len();
+    g.set_leftovers(model(items));
+    g.set_leftovers_summary(
+        format!(
+            "{n} {} · {}. {}",
+            tx("items", "elementos"),
+            fmt::size(total),
+            tx("The safe ones are already selected.", "Los seguros ya están seleccionados.")
+        )
+        .into(),
+    );
+    update_leftover_count(app);
+}
+
+fn update_leftover_count(app: &AppWindow) {
+    let n = with(|s| s.left_checked.iter().filter(|c| **c).count());
+    app.global::<Programs>().set_leftovers_selected(n as i32);
+}
+
+fn delete_leftovers(app: &AppWindow) {
+    let items: Vec<Leftover> =
+        with(|s| s.leftovers.iter().zip(&s.left_checked).filter(|(_, c)| **c).map(|(l, _)| l.clone()).collect());
+    let g = app.global::<Programs>();
+    g.set_working(true);
+    let w = app.as_weak();
+    std::thread::spawn(move || {
+        let stamp = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0);
+        let backup = crate::settings::data_dir().join("registry-backups").join(stamp.to_string());
+        let (ok, errors) = leftovers::remove(&items, &backup);
+        let _ = w.upgrade_in_event_loop(move |app| {
+            back_to_list(&app);
+            let g = app.global::<Programs>();
+            if errors.is_empty() {
+                g.set_message_kind(1);
+                g.set_message(format!("{ok} {}", tx("leftovers removed.", "restos eliminados.")).into());
+            } else {
+                g.set_message_kind(2);
+                g.set_message(
+                    format!(
+                        "{ok} {} {} {}",
+                        tx("leftovers removed,", "restos eliminados,"),
+                        errors.len(),
+                        tx("could not be removed (they may be in use).", "no se pudieron eliminar (puede que estén en uso).")
+                    )
+                    .into(),
+                );
+            }
+        });
+    });
+}
+
+fn back_to_list(app: &AppWindow) {
+    with(|s| {
+        s.queue.clear();
+        s.leftovers.clear();
+        s.left_checked.clear();
+        s.checked.clear();
+    });
+    let g = app.global::<Programs>();
+    g.set_working(false);
+    g.set_ask_no_restore(false);
+    load(app);
+}
+
+pub fn relocalize(app: &AppWindow) {
+    let state = app.global::<Programs>().get_state();
+    if state == 1 {
+        rebuild(app);
+    } else if state == 3 {
+        rebuild_leftovers(app);
+    }
+}

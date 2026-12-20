@@ -148,6 +148,13 @@ fn refine(
         .collect()
 }
 
+/// "photo (1).jpg", "photo - copia.jpg", "Copy of photo.jpg"...
+fn looks_like_copy(path: &Path) -> bool {
+    let name = path.file_stem().map(|n| n.to_string_lossy().to_lowercase()).unwrap_or_default();
+    ["copy", "copia", "kopie", "copie", "cópia"].iter().any(|w| name.contains(w))
+        || (name.ends_with(')') && name.rfind('(').is_some_and(|i| name[i + 1..name.len() - 1].chars().all(|c| c.is_ascii_digit())))
+}
+
 /// Finds duplicate files under `root` that are at least `min_size` bytes.
 /// Groups are sorted by wasted space, largest first; files in a group are
 /// sorted oldest first.
@@ -178,7 +185,10 @@ pub fn find(root: &Path, min_size: u64, progress: &Progress) -> Option<Vec<Group
     let mut out: Vec<Group> = groups
         .into_iter()
         .map(|mut files| {
-            files.sort_by(|a, b| a.modified.cmp(&b.modified).then(a.path.cmp(&b.path)));
+            // Oldest first; with equal dates, names that look like copies go last.
+            files.sort_by(|a, b| {
+                a.modified.cmp(&b.modified).then(looks_like_copy(&a.path).cmp(&looks_like_copy(&b.path))).then(a.path.cmp(&b.path))
+            });
             Group { size: files[0].size, files }
         })
         .collect();

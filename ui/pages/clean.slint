@@ -1,0 +1,165 @@
+// "Clean up" page: quick wins to free space.
+
+import { Button, CheckBox, ScrollView, Spinner } from "std-widgets.slint";
+import { Theme, Icons } from "../theme.slint";
+import { Card, Icon, PageHeader, InfoBar, Dialog } from "../components.slint";
+import { Clean } from "../globals.slint";
+
+export component CleanPage inherits Rectangle {
+    property <bool> confirm;
+
+    pure function icon-for(i: int) -> image {
+        if i == 0 { return Icons.recycle; }
+        if i == 1 { return Icons.hourglass; }
+        if i == 2 { return Icons.globe; }
+        if i == 3 { return Icons.download; }
+        if i == 4 { return Icons.file-warning; }
+        if i == 5 { return Icons.layers; }
+        return Icons.download;
+    }
+
+    VerticalLayout {
+        padding: 32px;
+        padding-top: 28px;
+        spacing: 20px;
+
+        HorizontalLayout {
+            spacing: 16px;
+            PageHeader {
+                horizontal-stretch: 1;
+                title: @tr("Clean up");
+                subtitle: @tr("Free up space safely. Nothing important is deleted: your documents, photos and passwords are not touched.");
+            }
+        }
+
+        if Clean.message != "": InfoBar {
+            kind: Clean.message-kind;
+            text: Clean.message;
+            closed => { Clean.dismiss-message(); }
+        }
+
+        ScrollView {
+            vertical-stretch: 1;
+            VerticalLayout {
+                spacing: 8px;
+                padding-right: 12px;
+                for item[i] in Clean.items: Card {
+                    min-height: 76px;
+                    background: touch.has-hover && Clean.state != 3 ? Theme.card-hover : Theme.card;
+                    touch := TouchArea {
+                        enabled: Clean.state != 1 && Clean.state != 3;
+                        clicked => { Clean.toggle(i); }
+                    }
+                    HorizontalLayout {
+                        padding-left: 16px;
+                        padding-right: 20px;
+                        padding-top: 12px;
+                        padding-bottom: 12px;
+                        spacing: 16px;
+                        CheckBox {
+                            checked: item.checked;
+                            enabled: Clean.state != 1 && Clean.state != 3;
+                            cross-axis-self-alignment: center;
+                            width: 24px;
+                            toggled => { Clean.toggle(i); }
+                        }
+                        Rectangle {
+                            width: 40px;
+                            height: 40px;
+                            cross-axis-self-alignment: center;
+                            border-radius: 8px;
+                            background: Theme.subtle;
+                            Icon {
+                                source: root.icon-for(item.icon);
+                                tint: Theme.accent;
+                            }
+                        }
+                        VerticalLayout {
+                            alignment: center;
+                            spacing: 3px;
+                            horizontal-stretch: 1;
+                            Text {
+                                text: item.name;
+                                font-size: 14px;
+                                font-weight: 600;
+                                color: Theme.text;
+                            }
+                            Text {
+                                text: item.description;
+                                font-size: 12px;
+                                color: Theme.text2;
+                                wrap: word-wrap;
+                            }
+                        }
+                        if item.busy: Spinner {
+                            indeterminate: true;
+                            width: 20px;
+                            height: 20px;
+                            cross-axis-self-alignment: center;
+                        }
+                        Text {
+                            text: item.measured ? item.size : "—";
+                            font-size: 15px;
+                            font-weight: 600;
+                            color: item.measured && item.bytes > 0 ? Theme.text : Theme.text3;
+                            vertical-alignment: center;
+                            horizontal-alignment: right;
+                            min-width: 80px;
+                        }
+                    }
+                }
+            }
+        }
+
+        Card {
+            height: 68px;
+            HorizontalLayout {
+                padding-left: 20px;
+                padding-right: 16px;
+                spacing: 16px;
+                VerticalLayout {
+                    alignment: center;
+                    horizontal-stretch: 1;
+                    Text {
+                        text: Clean.state == 0 ? @tr("Analyze to see how much space you can free.")
+                            : Clean.state == 1 ? @tr("Analyzing…")
+                            : Clean.state == 3 ? @tr("Cleaning…")
+                            : @tr("Selected: {}", Clean.total);
+                        font-size: 15px;
+                        font-weight: 600;
+                        color: Theme.text;
+                    }
+                }
+                Button {
+                    text: Clean.state == 0 ? @tr("Analyze") : @tr("Analyze again");
+                    icon: Icons.refresh;
+                    colorize-icon: true;
+                    enabled: Clean.state != 1 && Clean.state != 3;
+                    cross-axis-self-alignment: center;
+                    clicked => { Clean.analyze(); }
+                }
+                Button {
+                    text: @tr("Clean now");
+                    icon: Icons.sparkles;
+                    colorize-icon: true;
+                    primary: true;
+                    enabled: Clean.state == 2 && Clean.can-clean;
+                    cross-axis-self-alignment: center;
+                    clicked => { root.confirm = true; }
+                }
+            }
+        }
+    }
+
+    if root.confirm: Dialog {
+        title: @tr("Clean up now?");
+        message: @tr("{} will be freed. Old downloads go to the Recycle Bin; everything else is deleted. Close your browsers first so their cache can be removed.", Clean.total);
+        confirm-text: @tr("Clean now");
+        cancel-text: @tr("Cancel");
+        confirmed => {
+            root.confirm = false;
+            Clean.clean();
+        }
+        cancelled => { root.confirm = false; }
+    }
+}

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <rect x="8" y="8" width="240" height="240" rx="56" fill="#0f172a"/>
+  <g fill="none" stroke-width="30" stroke-linecap="butt">
+    <!-- ring segments, like the disk chart -->
+    <path d="M128 48 A80 80 0 0 1 203.1 155.4" stroke="#38bdf8"/>
+    <path d="M199.6 162.3 A80 80 0 0 1 72.3 185.3" stroke="#34d399"/>
+    <path d="M66.9 180.4 A80 80 0 0 1 59.2 87" stroke="#fbbf24"/>
+    <path d="M63.4 80.3 A80 80 0 0 1 120.5 48.3" stroke="#f472b6"/>
+  </g>
+  <circle cx="128" cy="128" r="34" fill="#f8fafc"/>
+  <path d="M114 128 l10 10 l20 -22" fill="none" stroke="#0f172a" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

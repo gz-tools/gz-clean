@@ -1,0 +1,74 @@
+// Colors and icons. `Theme.dark` is set from Rust (it follows Windows' app
+// mode unless the user picks a theme in Settings).
+
+import { Palette } from "std-widgets.slint";
+
+export global Theme {
+    in property <bool> dark;
+    out property <color> window: dark ? #202020 : #f3f3f3;
+    out property <color> sidebar: dark ? #1a1a1a : #e9ecef;
+    out property <color> card: dark ? #2b2b2b : #ffffff;
+    out property <color> card-hover: dark ? #323232 : #f7f7f7;
+    out property <color> card-pressed: dark ? #282828 : #f0f0f0;
+    out property <color> stroke: dark ? #ffffff17 : #0000001a;
+    out property <color> divider: dark ? #ffffff12 : #00000012;
+    out property <color> text: dark ? #ffffff : #1b1b1b;
+    out property <color> text2: dark ? #ffffffc0 : #000000a3;
+    out property <color> text3: dark ? #ffffff80 : #0000007a;
+    out property <brush> accent: Palette.accent-background;
+    out property <brush> on-accent: Palette.accent-foreground;
+    out property <color> subtle: dark ? #ffffff0f : #0000000b;
+    out property <color> subtle-hover: dark ? #ffffff17 : #00000012;
+    out property <color> success: dark ? #6ccb5f : #0f7b0f;
+    out property <color> success-bg: dark ? #393d1b : #dff6dd;
+    out property <color> warning: dark ? #fcd34d : #9d5d00;
+    out property <color> warning-bg: dark ? #433519 : #fff4ce;
+    out property <color> danger: dark ? #ff99a4 : #c42b1c;
+    out property <color> danger-bg: dark ? #442726 : #fde7e9;
+    out property <color> info-bg: dark ? #1f3346 : #e5f1fb;
+    out property <color> neutral-bg: dark ? #ffffff14 : #0000000d;
+    out property <color> scrim: dark ? #000000a0 : #00000060;
+    out property <length> radius: 8px;
+}
+
+export global Icons {
+    out property <image> drive: @image-url("icons/hard-drive.svg");
+    out property <image> sparkles: @image-url("icons/sparkles.svg");
+    out property <image> broom: @image-url("icons/brush-cleaning.svg");
+    out property <image> grid: @image-url("icons/layout-grid.svg");
+    out property <image> package: @image-url("icons/package.svg");
+    out property <image> rocket: @image-url("icons/rocket.svg");
+    out property <image> copy: @image-url("icons/copy.svg");
+    out property <image> settings: @image-url("icons/settings.svg");
+    out property <image> folder: @image-url("icons/folder.svg");
+    out property <image> folder-open: @image-url("icons/folder-open.svg");
+    out property <image> folder-search: @image-url("icons/folder-search.svg");
+    out property <image> file: @image-url("icons/file.svg");
+    out property <image> trash: @image-url("icons/trash-2.svg");
+    out property <image> chevron-left: @image-url("icons/chevron-left.svg");
+    out property <image> chevron-right: @image-url("icons/chevron-right.svg");
+    out property <image> arrow-up: @image-url("icons/arrow-up.svg");
+    out property <image> arrow-left: @image-url("icons/arrow-left.svg");
+    out property <image> search: @image-url("icons/search.svg");
+    out property <image> refresh: @image-url("icons/refresh-cw.svg");
+    out property <image> close: @image-url("icons/x.svg");
+    out property <image> check: @image-url("icons/check.svg");
+    out property <image> shield: @image-url("icons/shield-check.svg");
+    out property <image> alert: @image-url("icons/triangle-alert.svg");
+    out property <image> external: @image-url("icons/external-link.svg");
+    out property <image> info: @image-url("icons/info.svg");
+    out property <image> zap: @image-url("icons/zap.svg");
+    out property <image> home: @image-url("icons/house.svg");
+    out property <image> circle-check: @image-url("icons/circle-check.svg");
+    out property <image> circle-x: @image-url("icons/circle-x.svg");
+    out property <image> store: @image-url("icons/store.svg");
+    out property <image> power: @image-url("icons/power.svg");
+    out property <image> app-window: @image-url("icons/app-window.svg");
+    out property <image> recycle: @image-url("icons/recycle.svg");
+    out property <image> globe: @image-url("icons/globe.svg");
+    out property <image> download: @image-url("icons/download.svg");
+    out property <image> hourglass: @image-url("icons/hourglass.svg");
+    out property <image> file-warning: @image-url("icons/file-warning.svg");
+    out property <image> layers: @image-url("icons/layers.svg");
+    out property <image> logo: @image-url("../assets/logo.svg");
+}

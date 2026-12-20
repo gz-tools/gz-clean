@@ -156,12 +156,6 @@ pub fn color(seg_branch_rank: usize, depth: usize, is_dir: bool, dark: bool) -> 
     hsl_to_rgb(hue, sat, light)
 }
 
-/// Lighter variant used while the pointer is over a segment.
-pub fn highlight((r, g, b): (u8, u8, u8)) -> (u8, u8, u8) {
-    let up = |c: u8| (c as f32 + (255.0 - c as f32) * 0.35) as u8;
-    (up(r), up(g), up(b))
-}
-
 pub fn hsl_to_rgb(h: f32, s: f32, l: f32) -> (u8, u8, u8) {
     let c = (1.0 - (2.0 * l - 1.0).abs()) * s;
     let hp = h / 60.0;

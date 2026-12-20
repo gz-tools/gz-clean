@@ -1,0 +1,534 @@
+// "Space" page: pick a drive, scan it, explore the ring chart.
+
+import { Button, ListView, Spinner } from "std-widgets.slint";
+import { Theme, Icons } from "../theme.slint";
+import { Card, Icon, PageHeader, Badge, UsageBar, InfoBar, Dialog, IconButton, EmptyState } from "../components.slint";
+import { Space, DriveItem } from "../globals.slint";
+
+component DriveCard inherits Card {
+    in property <DriveItem> drive;
+    callback scan();
+    height: 84px;
+    HorizontalLayout {
+        padding: 16px;
+        spacing: 16px;
+        Rectangle {
+            width: 44px;
+            height: 44px;
+            cross-axis-self-alignment: center;
+            border-radius: 10px;
+            background: Theme.subtle;
+            Icon {
+                source: Icons.drive;
+                width: 24px;
+                height: 24px;
+                tint: Theme.accent;
+            }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            spacing: 6px;
+            alignment: center;
+            HorizontalLayout {
+                spacing: 8px;
+                Text {
+                    text: root.drive.title;
+                    font-size: 15px;
+                    font-weight: 600;
+                    color: Theme.text;
+                    vertical-alignment: center;
+                }
+                if root.drive.fast: Badge {
+                    text: @tr("Fast scan");
+                    fg: Theme.success;
+                    bg: Theme.success-bg;
+                    cross-axis-self-alignment: center;
+                }
+                Rectangle { }
+            }
+            UsageBar {
+                fraction: root.drive.used-fraction;
+                fill: root.drive.used-fraction > 0.9 ? Theme.danger : Theme.accent;
+            }
+            Text {
+                text: root.drive.detail;
+                font-size: 12px;
+                color: Theme.text2;
+            }
+        }
+        Button {
+            text: @tr("Analyze");
+            primary: true;
+            cross-axis-self-alignment: center;
+            clicked => { root.scan(); }
+        }
+    }
+}
+
+component RingChart inherits Rectangle {
+    property <length> side: min(self.width, self.height);
+    Rectangle {
+        x: (parent.width - root.side) / 2;
+        y: (parent.height - root.side) / 2;
+        width: root.side;
+        height: root.side;
+
+        for seg[i] in Space.segments: Path {
+            x: 0;
+            y: 0;
+            width: parent.width;
+            height: parent.height;
+            viewbox-width: 1000;
+            viewbox-height: 1000;
+            commands: seg.commands;
+            fill: seg.color;
+            opacity: Space.hovered < 0 || Space.hovered == i ? 1.0 : 0.55;
+            animate opacity { duration: 120ms; }
+        }
+
+        // Center disc: current folder, or the hovered item.
+        Rectangle {
+            width: parent.width * 0.262;
+            height: self.width;
+            border-radius: self.width / 2;
+            background: Theme.card;
+            border-width: 1px;
+            border-color: Theme.stroke;
+            VerticalLayout {
+                alignment: center;
+                padding: 10px;
+                spacing: 2px;
+                if Space.can-go-up && Space.hovered < 0: Icon {
+                    source: Icons.arrow-up;
+                    width: 16px;
+                    height: 16px;
+                    tint: Theme.text3;
+                    cross-axis-self-alignment: center;
+                }
+                Text {
+                    text: Space.center-title;
+                    font-size: 13px;
+                    font-weight: 600;
+                    color: Theme.text;
+                    horizontal-alignment: center;
+                    overflow: elide;
+                }
+                Text {
+                    text: Space.center-size;
+                    font-size: 22px;
+                    font-weight: 700;
+                    color: Theme.text;
+                    horizontal-alignment: center;
+                }
+                Text {
+                    text: Space.center-detail;
+                    font-size: 11px;
+                    color: Theme.text2;
+                    horizontal-alignment: center;
+                    overflow: elide;
+                }
+            }
+        }
+
+        touch := TouchArea {
+            mouse-cursor: Space.hovered >= 0 || Space.can-go-up ? pointer : default;
+            pointer-event(ev) => {
+                if ev.kind == PointerEventKind.move {
+                    Space.chart-hover(self.mouse-x / self.width * 1000, self.mouse-y / self.height * 1000);
+                }
+            }
+            clicked => {
+                Space.chart-click(self.mouse-x / self.width * 1000, self.mouse-y / self.height * 1000);
+            }
+            changed has-hover => {
+                if !self.has-hover {
+                    Space.chart-leave();
+                }
+            }
+        }
+    }
+}
+
+component EntryRow inherits Rectangle {
+    in property <int> index;
+    in property <bool> selected;
+    callback clicked;
+    callback double-clicked;
+    height: 52px;
+    border-radius: 6px;
+    background: root.selected ? Theme.subtle-hover : touch.has-hover ? Theme.subtle : transparent;
+    property <bool> is-dir: Space.entries[root.index].is-dir;
+
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+        spacing: 10px;
+        Rectangle {
+            width: 4px;
+            height: 28px;
+            cross-axis-self-alignment: center;
+            border-radius: 2px;
+            background: Space.entries[root.index].color;
+        }
+        Icon {
+            source: root.is-dir ? Icons.folder : Icons.file;
+            width: 18px;
+            height: 18px;
+            cross-axis-self-alignment: center;
+            tint: Theme.text2;
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            spacing: 4px;
+            HorizontalLayout {
+                spacing: 8px;
+                Text {
+                    text: Space.entries[root.index].name;
+                    font-size: 13px;
+                    color: Theme.text;
+                    overflow: elide;
+                    horizontal-stretch: 1;
+                }
+                Text {
+                    text: Space.entries[root.index].size;
+                    font-size: 13px;
+                    font-weight: 600;
+                    color: Theme.text;
+                    horizontal-alignment: right;
+                }
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                UsageBar {
+                    height: 4px;
+                    cross-axis-self-alignment: center;
+                    fraction: Space.entries[root.index].fraction;
+                    fill: Space.entries[root.index].color;
+                    horizontal-stretch: 1;
+                }
+                Text {
+                    text: Space.entries[root.index].detail;
+                    font-size: 11px;
+                    color: Theme.text3;
+                    horizontal-alignment: right;
+                    min-width: 90px;
+                }
+            }
+        }
+    }
+
+    touch := TouchArea {
+        clicked => { root.clicked(); }
+        double-clicked => { root.double-clicked(); }
+        changed has-hover => {
+            Space.entry-hover(self.has-hover ? Space.entries[root.index].id : -1);
+        }
+    }
+}
+
+export component SpacePage inherits Rectangle {
+    property <bool> confirm-trash;
+    property <bool> hide-admin-warning;
+
+    // ---- 0: choose a drive -------------------------------------------------
+    if Space.state == 0: VerticalLayout {
+        padding: 32px;
+        padding-top: 28px;
+        spacing: 20px;
+        PageHeader {
+            title: @tr("Space");
+            subtitle: @tr("See what is taking up space on your computer.");
+        }
+        if !Space.admin && !root.hide-admin-warning: InfoBar {
+            kind: 2;
+            closed => { root.hide-admin-warning = true; }
+            text: @tr("gz-clean is not running as administrator. Scans will work, but more slowly.");
+        }
+        if Space.message != "": InfoBar {
+            kind: Space.message-kind;
+            text: Space.message;
+            closed => { Space.dismiss-message(); }
+        }
+        HorizontalLayout {
+            alignment: start;
+            VerticalLayout {
+                width: min(760px, root.width - 64px);
+                spacing: 10px;
+                for d in Space.drives: DriveCard {
+                    drive: d;
+                    scan => { Space.scan-drive(d.path); }
+                }
+                Card {
+                    height: 64px;
+                    HorizontalLayout {
+                        padding: 16px;
+                        spacing: 16px;
+                        Icon {
+                            source: Icons.folder-search;
+                            width: 22px;
+                            height: 22px;
+                            cross-axis-self-alignment: center;
+                            tint: Theme.text2;
+                        }
+                        Text {
+                            text: @tr("Analyze a single folder");
+                            font-size: 14px;
+                            color: Theme.text;
+                            vertical-alignment: center;
+                            horizontal-stretch: 1;
+                        }
+                        Button {
+                            text: @tr("Choose folder…");
+                            cross-axis-self-alignment: center;
+                            clicked => { Space.scan-folder(); }
+                        }
+                    }
+                }
+            }
+        }
+        Rectangle { vertical-stretch: 1; }
+    }
+
+    // ---- 1: scanning --------------------------------------------------------
+    if Space.state == 1: VerticalLayout {
+        alignment: center;
+        spacing: 18px;
+        Spinner {
+            indeterminate: true;
+            width: 56px;
+            height: 56px;
+            cross-axis-self-alignment: center;
+        }
+        Text {
+            text: @tr("Analyzing {}", Space.scan-target);
+            font-size: 20px;
+            font-weight: 600;
+            color: Theme.text;
+            horizontal-alignment: center;
+        }
+        HorizontalLayout {
+            alignment: center;
+            spacing: 40px;
+            VerticalLayout {
+                Text {
+                    text: Space.scan-files;
+                    font-size: 26px;
+                    font-weight: 700;
+                    color: Theme.text;
+                    horizontal-alignment: center;
+                }
+                Text {
+                    text: @tr("files");
+                    font-size: 12px;
+                    color: Theme.text2;
+                    horizontal-alignment: center;
+                }
+            }
+            VerticalLayout {
+                Text {
+                    text: Space.scan-size;
+                    font-size: 26px;
+                    font-weight: 700;
+                    color: Theme.text;
+                    horizontal-alignment: center;
+                }
+                Text {
+                    text: @tr("found");
+                    font-size: 12px;
+                    color: Theme.text2;
+                    horizontal-alignment: center;
+                }
+            }
+        }
+        Text {
+            text: Space.scan-elapsed;
+            font-size: 13px;
+            color: Theme.text3;
+            horizontal-alignment: center;
+        }
+        HorizontalLayout {
+            alignment: center;
+            Button {
+                text: @tr("Cancel");
+                clicked => { Space.cancel-scan(); }
+            }
+        }
+    }
+
+    // ---- 2: results ---------------------------------------------------------
+    if Space.state == 2: VerticalLayout {
+        padding: 20px;
+        padding-top: 16px;
+        spacing: 12px;
+
+        HorizontalLayout {
+            spacing: 6px;
+            height: 36px;
+            IconButton {
+                icon: Icons.arrow-left;
+                tooltip: @tr("Choose another drive");
+                cross-axis-self-alignment: center;
+                clicked => { Space.new-scan(); }
+            }
+            IconButton {
+                icon: Icons.arrow-up;
+                tooltip: @tr("Up one level");
+                enabled: Space.can-go-up;
+                cross-axis-self-alignment: center;
+                clicked => { Space.go-up(); }
+            }
+            // Breadcrumb
+            Flickable {
+                horizontal-stretch: 1;
+                content-width: crumbs.preferred-width;
+                crumbs := HorizontalLayout {
+                    height: 36px;
+                    padding-left: 6px;
+                    spacing: 2px;
+                    for c[i] in Space.crumbs: HorizontalLayout {
+                        spacing: 2px;
+                        if i > 0: Icon {
+                            source: Icons.chevron-right;
+                            width: 14px;
+                            height: 14px;
+                            tint: Theme.text3;
+                            cross-axis-self-alignment: center;
+                        }
+                        Rectangle {
+                            width: crumb-text.preferred-width + 12px;
+                            border-radius: 4px;
+                            background: crumb-touch.has-hover ? Theme.subtle : transparent;
+                            crumb-text := Text {
+                                vertical-alignment: center;
+                                text: c.name;
+                                font-size: 15px;
+                                font-weight: i == Space.crumbs.length - 1 ? 600 : 400;
+                                color: i == Space.crumbs.length - 1 ? Theme.text : Theme.text2;
+                            }
+                            crumb-touch := TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => { Space.open-crumb(c.id); }
+                            }
+                        }
+                    }
+                }
+            }
+            Badge {
+                text: Space.method;
+                fg: Space.fast-method ? Theme.success : Theme.text2;
+                bg: Space.fast-method ? Theme.success-bg : Theme.neutral-bg;
+                cross-axis-self-alignment: center;
+            }
+            Text {
+                text: Space.summary;
+                font-size: 12px;
+                color: Theme.text2;
+                vertical-alignment: center;
+            }
+            IconButton {
+                icon: Icons.refresh;
+                tooltip: @tr("Analyze again");
+                cross-axis-self-alignment: center;
+                clicked => { Space.rescan(); }
+            }
+        }
+
+        if Space.message != "": InfoBar {
+            kind: Space.message-kind;
+            text: Space.message;
+            closed => { Space.dismiss-message(); }
+        }
+
+        HorizontalLayout {
+            spacing: 16px;
+            vertical-stretch: 1;
+            RingChart {
+                horizontal-stretch: 1;
+                min-width: 320px;
+            }
+            Card {
+                width: clamp(root.width * 0.34, 320px, 440px);
+                VerticalLayout {
+                    padding: 6px;
+                    spacing: 4px;
+                    Text {
+                        text: "  " + @tr("Contents");
+                        font-size: 13px;
+                        font-weight: 600;
+                        color: Theme.text2;
+                        height: 30px;
+                        vertical-alignment: center;
+                    }
+                    if Space.entries.length == 0: EmptyState {
+                        icon: Icons.folder-open;
+                        title: @tr("This folder is empty");
+                        text: "";
+                    }
+                    ListView {
+                        vertical-stretch: 1;
+                        for e[i] in Space.entries: EntryRow {
+                            index: i;
+                            selected: Space.selected == i;
+                            clicked => { Space.selected = i; }
+                            double-clicked => {
+                                if e.is-dir {
+                                    Space.open-entry(e.id);
+                                }
+                            }
+                        }
+                    }
+                    if Space.selected >= 0 && Space.selected < Space.entries.length: VerticalLayout {
+                        padding: 8px;
+                        spacing: 8px;
+                        Rectangle {
+                            height: 1px;
+                            background: Theme.divider;
+                        }
+                        Text {
+                            text: Space.entries[Space.selected].name;
+                            font-size: 13px;
+                            font-weight: 600;
+                            color: Theme.text;
+                            overflow: elide;
+                        }
+                        HorizontalLayout {
+                            spacing: 8px;
+                            if Space.entries[Space.selected].is-dir: Button {
+                                text: @tr("Open");
+                                icon: Icons.folder-open;
+                                colorize-icon: true;
+                                clicked => { Space.open-entry(Space.entries[Space.selected].id); }
+                            }
+                            Button {
+                                text: @tr("Show in Explorer");
+                                icon: Icons.external;
+                                colorize-icon: true;
+                                clicked => { Space.reveal-entry(Space.entries[Space.selected].id); }
+                            }
+                            Button {
+                                text: @tr("Delete");
+                                icon: Icons.trash;
+                                colorize-icon: true;
+                                clicked => { root.confirm-trash = true; }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if root.confirm-trash && Space.selected >= 0 && Space.selected < Space.entries.length: Dialog {
+        title: @tr("Move to the Recycle Bin?");
+        message: @tr("\"{}\" ({}) will be moved to the Recycle Bin. You can restore it from there if you change your mind.", Space.entries[Space.selected].name, Space.entries[Space.selected].size);
+        confirm-text: @tr("Move to Recycle Bin");
+        cancel-text: @tr("Cancel");
+        danger: true;
+        confirmed => {
+            root.confirm-trash = false;
+            Space.trash-entry(Space.entries[Space.selected].id);
+        }
+        cancelled => { root.confirm-trash = false; }
+    }
+}

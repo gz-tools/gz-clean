@@ -74,6 +74,9 @@ pub fn duration(secs: f64) -> String {
 /// Formats a percentage (0..=1) as `42%` / `0.4%`.
 pub fn percent(fraction: f64) -> String {
     let p = fraction * 100.0;
+    if p > 0.0 && p < 0.1 {
+        return decimal_sep("<0.1%");
+    }
     if p >= 10.0 || p == 0.0 {
         format!("{p:.0}%")
     } else {
