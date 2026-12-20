@@ -137,7 +137,7 @@ pub fn score(entry: &str, names: &Names) -> Option<Confidence> {
     if n.len() < 3 || PROTECTED.contains(&n.as_str()) {
         return None;
     }
-    if names.exact.iter().any(|e| *e == n) {
+    if names.exact.contains(&n) {
         return Some(Confidence::High);
     }
     let partial = names.exact.iter().any(|e| {
@@ -455,17 +455,20 @@ mod tests {
     #[test]
     fn publisher_folder() {
         let n = names_for("Firefox", "Mozilla", None);
+        let base = Path::new("base");
         let fake = |p: &Path| -> Vec<(String, bool)> {
-            match p.to_string_lossy().as_ref() {
-                "base" => vec![("Mozilla".into(), true), ("Other".into(), true)],
-                "base/Mozilla" => vec![("Firefox".into(), true)],
-                _ => vec![],
+            if p == base {
+                vec![("Mozilla".into(), true), ("Other".into(), true)]
+            } else if p == base.join("Mozilla") {
+                vec![("Firefox".into(), true)]
+            } else {
+                vec![]
             }
         };
         let mut out = Vec::new();
-        scan_base(Path::new("base"), &n, &fake, &mut out);
-        assert!(out.contains(&(PathBuf::from("base/Mozilla/Firefox"), Confidence::High)));
-        assert!(out.contains(&(PathBuf::from("base/Mozilla"), Confidence::Medium)));
+        scan_base(base, &n, &fake, &mut out);
+        assert!(out.contains(&(base.join("Mozilla").join("Firefox"), Confidence::High)));
+        assert!(out.contains(&(base.join("Mozilla"), Confidence::Medium)));
         assert_eq!(out.len(), 2);
     }
 }

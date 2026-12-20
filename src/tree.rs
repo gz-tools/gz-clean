@@ -148,8 +148,8 @@ impl Tree {
             });
             for k in fc..fc + cc {
                 let (gfc, gcc) = (nodes[k].first_child as usize, nodes[k].child_count as usize);
-                for g in gfc..gfc + gcc {
-                    nodes[g].parent = k as u32;
+                for child in &mut nodes[gfc..gfc + gcc] {
+                    child.parent = k as u32;
                 }
             }
         }
