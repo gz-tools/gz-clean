@@ -1,0 +1,56 @@
+name: Preview
+
+# Same files as a release (.msi, portable .exe, SHA256SUMS.txt), built from a
+# preview/* branch to try them before tagging. Nothing is published: the
+# files are attached to the workflow run as an artifact.
+on:
+  push:
+    branches: ["preview/**"]
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Read version
+        id: version
+        shell: bash
+        run: echo "version=$(grep -m1 '^version' Cargo.toml | cut -d '"' -f2)" >> "$GITHUB_OUTPUT"
+
+      - name: Build
+        run: cargo build --release
+
+      - name: Install WiX
+        run: |
+          dotnet tool install --global wix --version 5.0.2
+          wix extension add -g WixToolset.UI.wixext/5.0.2
+
+      - name: Build installer
+        run: >
+          wix build installer/gz-clean.wxs -ext WixToolset.UI.wixext -arch x64
+          -d Version=${{ steps.version.outputs.version }}
+          -d ExePath=target\release\gz-clean.exe
+          -o dist\gz-clean-${{ steps.version.outputs.version }}-x64.msi
+
+      - name: Portable executable
+        shell: bash
+        run: cp target/release/gz-clean.exe "dist/gz-clean-${{ steps.version.outputs.version }}-portable.exe"
+
+      - name: Checksums
+        shell: pwsh
+        run: |
+          Get-ChildItem dist | ForEach-Object {
+            "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower())  $($_.Name)"
+          } | Out-File -Encoding ascii dist\SHA256SUMS.txt
+
+      - name: Upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: gz-clean-${{ steps.version.outputs.version }}-preview
+          path: dist/*
