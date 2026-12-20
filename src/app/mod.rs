@@ -4,6 +4,7 @@
 //! thread-local on the UI thread; heavy work runs on worker threads, which hand
 //! results back with `upgrade_in_event_loop`.
 
+pub(crate) mod bird;
 mod clean;
 mod dupes;
 mod programs;
@@ -38,6 +39,7 @@ pub fn run() -> Result<(), slint::PlatformError> {
     s.set_admin(crate::sys::is_admin());
     apply_theme(&app);
 
+    bird::init(&app);
     space::init(&app);
     clean::init(&app);
     programs::init(&app);

@@ -94,7 +94,7 @@ ui/              Slint interface
 
 ### License
 
-[MIT](LICENSE). Icons from [Lucide](https://lucide.dev) (ISC, see `ui/icons/LICENSE-lucide.txt`).
+[MIT](LICENSE). Icons from [Lucide](https://lucide.dev) (ISC, see `ui/icons/LICENSE-lucide.txt`). Font [Gabarito](https://github.com/naipefoundry/gabarito) (SIL OFL 1.1, see `ui/fonts/LICENSE-gabarito.txt`).
 
 ---
 

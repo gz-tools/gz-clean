@@ -5,7 +5,7 @@ use std::collections::HashMap;
 
 use slint::ComponentHandle;
 
-use super::{icon_image, initial, model, name_color, set_row};
+use super::{bird, icon_image, initial, model, name_color, set_row};
 use crate::i18n::tx;
 use crate::startup::{self, Entry, Source};
 use crate::sys::{self, IconData};
@@ -46,6 +46,7 @@ pub fn init(app: &AppWindow) {
             }
             Err(e) => {
                 set_row(&g.get_items(), id as usize, |it| it.enabled = !enabled);
+                bird::flutter(&app, bird::STARTUP);
                 g.set_message_kind(3);
                 g.set_message(format!("{} {e}", tx("Could not change it:", "No se pudo cambiar:")).into());
             }

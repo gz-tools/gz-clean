@@ -1,8 +1,8 @@
 // "Duplicates" page: identical files you can remove.
 
-import { Button, CheckBox, ComboBox, ListView, ProgressIndicator } from "std-widgets.slint";
+import { ComboBox, ListView, ProgressIndicator } from "std-widgets.slint";
 import { Theme, Icons } from "../theme.slint";
-import { Card, Icon, PageHeader, InfoBar, Dialog, EmptyState, IconButton } from "../components.slint";
+import { Card, Icon, PageHeader, InfoBar, Dialog, EmptyState, IconButton, PrimaryButton, SoftButton, Tick } from "../components.slint";
 import { Dupes, DupeRow } from "../globals.slint";
 
 component Row inherits Rectangle {
@@ -46,7 +46,7 @@ component Row inherits Rectangle {
         padding-left: 30px;
         padding-right: 16px;
         spacing: 12px;
-        CheckBox {
+        Tick {
             checked: root.data.checked;
             width: 24px;
             cross-axis-self-alignment: center;
@@ -83,13 +83,8 @@ export component DupesPage inherits Rectangle {
 
     VerticalLayout {
         padding: 32px;
-        padding-top: 28px;
+        padding-top: 20px;
         spacing: 16px;
-        PageHeader {
-            title: @tr("Duplicates");
-            subtitle: @tr("Find identical files and keep just one copy. Program and Windows folders are never searched.");
-        }
-
         Card {
             height: 64px;
             HorizontalLayout {
@@ -116,7 +111,7 @@ export component DupesPage inherits Rectangle {
                         overflow: elide;
                     }
                 }
-                Button {
+                SoftButton {
                     text: @tr("Change…");
                     enabled: Dupes.state != 1 && Dupes.state != 3;
                     cross-axis-self-alignment: center;
@@ -130,16 +125,14 @@ export component DupesPage inherits Rectangle {
                     current-index: Dupes.min-size-index;
                     selected => { Dupes.min-size-index = self.current-index; }
                 }
-                if Dupes.state != 1: Button {
+                if Dupes.state != 1: PrimaryButton {
                     text: @tr("Search");
                     icon: Icons.search;
-                    colorize-icon: true;
-                    primary: true;
                     enabled: Dupes.state != 3;
                     cross-axis-self-alignment: center;
                     clicked => { Dupes.scan(); }
                 }
-                if Dupes.state == 1: Button {
+                if Dupes.state == 1: SoftButton {
                     text: @tr("Cancel");
                     cross-axis-self-alignment: center;
                     clicked => { Dupes.cancel(); }
@@ -176,15 +169,15 @@ export component DupesPage inherits Rectangle {
                 vertical-alignment: center;
                 horizontal-stretch: 1;
             }
-            Button {
+            SoftButton {
                 text: @tr("Keep oldest");
                 clicked => { Dupes.auto-select(0); }
             }
-            Button {
+            SoftButton {
                 text: @tr("Keep newest");
                 clicked => { Dupes.auto-select(1); }
             }
-            Button {
+            SoftButton {
                 text: @tr("Select none");
                 clicked => { Dupes.auto-select(2); }
             }
@@ -224,11 +217,9 @@ export component DupesPage inherits Rectangle {
                     vertical-alignment: center;
                     horizontal-stretch: 1;
                 }
-                Button {
+                PrimaryButton {
                     text: @tr("Move to Recycle Bin");
                     icon: Icons.trash;
-                    colorize-icon: true;
-                    primary: true;
                     enabled: Dupes.state == 2;
                     cross-axis-self-alignment: center;
                     clicked => { root.confirm = true; }

@@ -1,12 +1,16 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
-  <rect x="8" y="8" width="240" height="240" rx="56" fill="#0f172a"/>
-  <g fill="none" stroke-width="30" stroke-linecap="butt">
-    <!-- ring segments, like the disk chart -->
-    <path d="M128 48 A80 80 0 0 1 203.1 155.4" stroke="#38bdf8"/>
-    <path d="M199.6 162.3 A80 80 0 0 1 72.3 185.3" stroke="#34d399"/>
-    <path d="M66.9 180.4 A80 80 0 0 1 59.2 87" stroke="#fbbf24"/>
-    <path d="M63.4 80.3 A80 80 0 0 1 120.5 48.3" stroke="#f472b6"/>
-  </g>
-  <circle cx="128" cy="128" r="34" fill="#f8fafc"/>
-  <path d="M114 128 l10 10 l20 -22" fill="none" stroke="#0f172a" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<rect x="16" y="16" width="480" height="480" rx="112" fill="#c3b3ff"/>
+<g transform="translate(0 14)">
+<path class="tail" d="M202 292 66 346a17 17 0 0 0 8 33l184-2Z" fill="#f5efe4" stroke="#13211d" stroke-width="12" stroke-linejoin="round"/>
+<path d="M252 112 182 124 212 142 166 158 206 170 172 190 222 196Z" fill="#f5efe4" stroke="#13211d" stroke-width="9" stroke-linejoin="round"/>
+<ellipse class="crop" cx="368" cy="250" rx="30" ry="34" fill="#e8d3ad" stroke="#13211d" stroke-width="9"/>
+<path d="M384 190c0-56-42-98-96-98-52 0-88 36-98 88-10 54-34 96-72 140 40 34 92 44 140 30 74-20 126-84 126-160Z" fill="#f5efe4" stroke="#13211d" stroke-width="10" stroke-linejoin="round"/>
+<path d="M138 322c34-12 60-30 78-56 28 2 46 14 58 42-28 36-84 44-136 14Z" fill="#13211d"/>
+<path d="M150 316c26-6 44-18 58-34" fill="none" stroke="#f5efe4" stroke-width="7" stroke-linecap="round"/>
+<path d="M298 138c40-14 80 6 90 38-6 32-40 50-80 40-22-14-30-52-10-78Z" fill="#ffc83d"/>
+<path d="M382 166 438 172 438 194 382 196Z" fill="#ffc83d" stroke="#ffc83d" stroke-width="8" stroke-linejoin="round"/>
+<path d="M428 168c18 2 26 14 20 34-6-8-12-12-22-12Z" fill="#13211d"/>
+<circle cx="328" cy="164" r="20" fill="#fff"/>
+<circle cx="335" cy="164" r="10" fill="#13211d"/>
+</g>
 </svg>

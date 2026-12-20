@@ -1,8 +1,8 @@
 // "Settings" page.
 
-import { Button, ComboBox, ScrollView, Switch, AboutSlint } from "std-widgets.slint";
+import { ComboBox, ScrollView, AboutSlint } from "std-widgets.slint";
 import { Theme, Icons } from "../theme.slint";
-import { Card, Icon, PageHeader } from "../components.slint";
+import { Card, Icon, PageHeader, SoftButton, Toggle } from "../components.slint";
 import { Settings } from "../globals.slint";
 
 component SettingRow inherits Card {
@@ -44,13 +44,9 @@ export component SettingsPage inherits Rectangle {
     ScrollView {
         VerticalLayout {
             padding: 32px;
-            padding-top: 28px;
+            padding-top: 20px;
             spacing: 8px;
             alignment: start;
-            PageHeader {
-                title: @tr("Settings");
-            }
-            Rectangle { height: 12px; }
 
             SettingRow {
                 icon: Icons.globe;
@@ -86,7 +82,7 @@ export component SettingsPage inherits Rectangle {
                 icon: Icons.shield;
                 title: @tr("Create a restore point before uninstalling");
                 description: @tr("If something goes wrong, Windows can go back to how it was. Takes a few seconds more.");
-                Switch {
+                Toggle {
                     checked: Settings.restore-point;
                     cross-axis-self-alignment: center;
                     toggled => {
@@ -99,7 +95,7 @@ export component SettingsPage inherits Rectangle {
                 icon: Icons.zap;
                 title: @tr("Uninstall silently when possible");
                 description: @tr("Programs that support it are removed without showing their uninstall wizard.");
-                Switch {
+                Toggle {
                     checked: Settings.quiet-uninstall;
                     cross-axis-self-alignment: center;
                     toggled => {
@@ -143,7 +139,7 @@ export component SettingsPage inherits Rectangle {
                             }
                         }
                         Rectangle { horizontal-stretch: 1; }
-                        Button {
+                        SoftButton {
                             text: "GitHub";
                             icon: Icons.external;
                             colorize-icon: true;
@@ -157,7 +153,7 @@ export component SettingsPage inherits Rectangle {
                         color: Settings.admin ? Theme.success : Theme.warning;
                     }
                     Text {
-                        text: @tr("Icons by Lucide (ISC license).");
+                        text: @tr("Icons by Lucide (ISC license). Gabarito font (OFL license).");
                         font-size: 12px;
                         color: Theme.text3;
                     }

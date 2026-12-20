@@ -1,9 +1,10 @@
 // "Clean up" page: quick wins to free space.
 
-import { Button, CheckBox, ScrollView, Spinner } from "std-widgets.slint";
+import { ScrollView, Spinner } from "std-widgets.slint";
 import { Theme, Icons } from "../theme.slint";
-import { Card, Icon, PageHeader, InfoBar, Dialog } from "../components.slint";
+import { Card, Icon, PageHeader, InfoBar, Dialog, PrimaryButton, SoftButton, Tick } from "../components.slint";
 import { Clean } from "../globals.slint";
+import { Bird } from "../bird.slint";
 
 export component CleanPage inherits Rectangle {
     property <bool> confirm;
@@ -20,17 +21,8 @@ export component CleanPage inherits Rectangle {
 
     VerticalLayout {
         padding: 32px;
-        padding-top: 28px;
+        padding-top: 20px;
         spacing: 20px;
-
-        HorizontalLayout {
-            spacing: 16px;
-            PageHeader {
-                horizontal-stretch: 1;
-                title: @tr("Clean up");
-                subtitle: @tr("Free up space safely. Nothing important is deleted: your documents, photos and passwords are not touched.");
-            }
-        }
 
         if Clean.message != "": InfoBar {
             kind: Clean.message-kind;
@@ -38,13 +30,24 @@ export component CleanPage inherits Rectangle {
             closed => { Clean.dismiss-message(); }
         }
 
-        ScrollView {
+        list := ScrollView {
             vertical-stretch: 1;
             VerticalLayout {
                 spacing: 8px;
                 padding-right: 12px;
                 for item[i] in Clean.items: Card {
                     min-height: 76px;
+                    // The vulture hops to the row being cleaned and eats its size.
+                    property <bool> eating: Clean.current == i;
+                    changed eating => {
+                        if self.eating {
+                            if self.y + list.content-y < 0 || self.y + self.height + list.content-y > list.visible-height {
+                                list.content-y = max(list.visible-height - list.content-height, min(0px, 8px - self.y));
+                            }
+                            Bird.target-x = size.absolute-position.x + size.width - size.preferred-width;
+                            Bird.target-y = self.absolute-position.y + self.height / 2;
+                        }
+                    }
                     background: touch.has-hover && Clean.state != 3 ? Theme.card-hover : Theme.card;
                     touch := TouchArea {
                         enabled: Clean.state != 1 && Clean.state != 3;
@@ -56,7 +59,7 @@ export component CleanPage inherits Rectangle {
                         padding-top: 12px;
                         padding-bottom: 12px;
                         spacing: 16px;
-                        CheckBox {
+                        Tick {
                             checked: item.checked;
                             enabled: Clean.state != 1 && Clean.state != 3;
                             cross-axis-self-alignment: center;
@@ -68,7 +71,7 @@ export component CleanPage inherits Rectangle {
                             height: 40px;
                             cross-axis-self-alignment: center;
                             border-radius: 8px;
-                            background: Theme.subtle;
+                            background: Theme.soft;
                             Icon {
                                 source: root.icon-for(item.icon);
                                 tint: Theme.accent;
@@ -97,7 +100,7 @@ export component CleanPage inherits Rectangle {
                             height: 20px;
                             cross-axis-self-alignment: center;
                         }
-                        Text {
+                        size := Text {
                             text: item.measured ? item.size : "—";
                             font-size: 15px;
                             font-weight: 600;
@@ -130,7 +133,7 @@ export component CleanPage inherits Rectangle {
                         color: Theme.text;
                     }
                 }
-                Button {
+                SoftButton {
                     text: Clean.state == 0 ? @tr("Analyze") : @tr("Analyze again");
                     icon: Icons.refresh;
                     colorize-icon: true;
@@ -138,11 +141,9 @@ export component CleanPage inherits Rectangle {
                     cross-axis-self-alignment: center;
                     clicked => { Clean.analyze(); }
                 }
-                Button {
+                PrimaryButton {
                     text: @tr("Clean now");
                     icon: Icons.sparkles;
-                    colorize-icon: true;
-                    primary: true;
                     enabled: Clean.state == 2 && Clean.can-clean;
                     cross-axis-self-alignment: center;
                     clicked => { root.confirm = true; }

@@ -1,8 +1,8 @@
 // "Space" page: pick a drive, scan it, explore the ring chart.
 
-import { Button, ListView, Spinner } from "std-widgets.slint";
+import { ListView, Spinner } from "std-widgets.slint";
 import { Theme, Icons } from "../theme.slint";
-import { Card, Icon, PageHeader, Badge, UsageBar, InfoBar, Dialog, IconButton, EmptyState } from "../components.slint";
+import { Card, Icon, PageHeader, Badge, UsageBar, InfoBar, Dialog, IconButton, EmptyState, PrimaryButton, SoftButton } from "../components.slint";
 import { Space, DriveItem } from "../globals.slint";
 
 component DriveCard inherits Card {
@@ -17,7 +17,7 @@ component DriveCard inherits Card {
             height: 44px;
             cross-axis-self-alignment: center;
             border-radius: 10px;
-            background: Theme.subtle;
+            background: Theme.soft;
             Icon {
                 source: Icons.drive;
                 width: 24px;
@@ -56,9 +56,8 @@ component DriveCard inherits Card {
                 color: Theme.text2;
             }
         }
-        Button {
+        PrimaryButton {
             text: @tr("Analyze");
-            primary: true;
             cross-axis-self-alignment: center;
             clicked => { root.scan(); }
         }
@@ -234,12 +233,8 @@ export component SpacePage inherits Rectangle {
     // ---- 0: choose a drive -------------------------------------------------
     if Space.state == 0: VerticalLayout {
         padding: 32px;
-        padding-top: 28px;
+        padding-top: 20px;
         spacing: 20px;
-        PageHeader {
-            title: @tr("Space");
-            subtitle: @tr("See what is taking up space on your computer.");
-        }
         if !Space.admin && !root.hide-admin-warning: InfoBar {
             kind: 2;
             closed => { root.hide-admin-warning = true; }
@@ -278,7 +273,7 @@ export component SpacePage inherits Rectangle {
                             vertical-alignment: center;
                             horizontal-stretch: 1;
                         }
-                        Button {
+                        SoftButton {
                             text: @tr("Choose folder…");
                             cross-axis-self-alignment: center;
                             clicked => { Space.scan-folder(); }
@@ -349,7 +344,7 @@ export component SpacePage inherits Rectangle {
         }
         HorizontalLayout {
             alignment: center;
-            Button {
+            SoftButton {
                 text: @tr("Cancel");
                 clicked => { Space.cancel-scan(); }
             }
@@ -494,19 +489,19 @@ export component SpacePage inherits Rectangle {
                         }
                         HorizontalLayout {
                             spacing: 8px;
-                            if Space.entries[Space.selected].is-dir: Button {
+                            if Space.entries[Space.selected].is-dir: SoftButton {
                                 text: @tr("Open");
                                 icon: Icons.folder-open;
                                 colorize-icon: true;
                                 clicked => { Space.open-entry(Space.entries[Space.selected].id); }
                             }
-                            Button {
+                            SoftButton {
                                 text: @tr("Show in Explorer");
                                 icon: Icons.external;
                                 colorize-icon: true;
                                 clicked => { Space.reveal-entry(Space.entries[Space.selected].id); }
                             }
-                            Button {
+                            SoftButton {
                                 text: @tr("Delete");
                                 icon: Icons.trash;
                                 colorize-icon: true;
