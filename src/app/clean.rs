@@ -9,16 +9,24 @@ use crate::cleaner::{self, Id, ALL};
 use crate::i18n::tx;
 use crate::{fmt, AppWindow, Clean, CleanItem};
 
+/// Bites the vulture takes from each egg.
+const NIBBLES: i32 = 3;
+/// How long the ticks stay on the eaten eggs before the icons come back.
+const HATCH_AFTER: std::time::Duration = std::time::Duration::from_millis(1600);
+
 #[derive(Default)]
 struct State {
     sizes: Vec<Option<u64>>,
     checked: Vec<bool>,
+    // Turns the eggs back into icons once the cleaning is over.
+    hatch: slint::Timer,
 }
 
 thread_local! {
     static STATE: RefCell<State> = RefCell::new(State {
         sizes: vec![None; ALL.len()],
         checked: ALL.iter().map(|id| id.default_checked()).collect(),
+        hatch: slint::Timer::default(),
     });
 }
 
@@ -75,6 +83,8 @@ fn rebuild(app: &AppWindow) {
                 checked: s.checked[i],
                 measured: s.sizes[i].is_some(),
                 busy: false,
+                egg: false,
+                nibbles: 0,
             })
             .collect()
     });
@@ -97,11 +107,14 @@ pub fn analyze(app: &AppWindow) {
     g.set_state(1);
     g.set_message("".into());
     bird::quiet(app, bird::CLEAN);
+    with(|s| s.hatch.stop());
     let items = g.get_items();
     for i in 0..items.row_count() {
         set_row(&items, i, |it| {
             it.busy = true;
             it.measured = false;
+            it.egg = false;
+            it.nibbles = 0;
         });
     }
     let w = app.as_weak();
@@ -132,9 +145,19 @@ fn clean(app: &AppWindow) {
     }
     g.set_state(3);
     g.set_message("".into());
-    // The vulture hops from row to row and eats each one.
+    // Every chosen row becomes an egg; the vulture hops from egg to egg and
+    // eats each one in a few bites.
+    with(|s| s.hatch.stop());
+    let items = g.get_items();
+    for i in 0..items.row_count() {
+        let chosen = selected.iter().any(|(j, _)| *j == i);
+        set_row(&items, i, |it| {
+            it.egg = chosen;
+            it.nibbles = 0;
+        });
+    }
     bird::forage(app, bird::CLEAN);
-    let count = selected.len();
+    let count = selected.len() * NIBBLES as usize;
     let w = app.as_weak();
     std::thread::spawn(move || {
         let mut freed = 0u64;
@@ -157,21 +180,41 @@ fn clean(app: &AppWindow) {
                     it.bytes = left as f32;
                 });
                 update_total(&app);
-                let morsel = if got > 0 { fmt::size(got) } else { String::new() };
-                bird::bite(&app, count, &morsel);
             });
-            bird::pace(std::time::Instant::now(), bird::PECK);
+            // Little by little: crack, open, gone. The size that was freed
+            // flies into the beak with the last bite.
+            for n in 1..=NIBBLES {
+                let _ = w.upgrade_in_event_loop(move |app| {
+                    set_row(&app.global::<Clean>().get_items(), i, |it| it.nibbles = n);
+                    let morsel = if n == NIBBLES && got > 0 { fmt::size(got) } else { String::new() };
+                    bird::bite(&app, count, &morsel);
+                });
+                bird::pace(std::time::Instant::now(), bird::PECK);
+            }
         }
         let _ = w.upgrade_in_event_loop(move |app| {
             let g = app.global::<Clean>();
             g.set_current(-1);
             g.set_state(2);
+            let weak = app.as_weak();
+            with(|s| {
+                s.hatch.start(slint::TimerMode::SingleShot, HATCH_AFTER, move || {
+                    let Some(app) = weak.upgrade() else { return };
+                    let items = app.global::<Clean>().get_items();
+                    for i in 0..items.row_count() {
+                        set_row(&items, i, |it| {
+                            it.egg = false;
+                            it.nibbles = 0;
+                        });
+                    }
+                })
+            });
             bird::come_home(&app, bird::CLEAN, (freed > 0).then(|| bird::ate(&fmt::size(freed))));
             g.set_message_kind(1);
             g.set_message(
                 format!(
                     "{} {}. {}",
-                    tx("Done! You freed", "¡Listo! Liberaste"),
+                    tx("Done! You freed", "Â¡Listo! Liberaste"),
                     fmt::size(freed),
                     tx("Files in use by open programs were skipped.", "Se omitieron los archivos que usan programas abiertos.")
                 )

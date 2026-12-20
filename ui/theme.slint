@@ -9,41 +9,45 @@ export global Theme {
     // Like the rest of the GZ flock: the page is tinted with the plumage
     // (lilac), cards float on it without borders, and the ink frames the app.
     out property <color> window: dark ? #16122a : #f4f1ff;
-    out property <color> sidebar: dark ? #0b1512 : #13211d;
+    // The sidebar, the perch and Windows' title bar are one lilac frame.
+    out property <color> sidebar: lilac;
     out property <color> card: dark ? #221c3d : #ffffff;
     out property <color> card-hover: dark ? #2a2349 : #faf8ff;
     out property <color> card-pressed: dark ? #1f1938 : #f1edff;
     out property <color> soft: dark ? #2f2752 : #e6e0fc;
     out property <color> soft-hover: dark ? #3a3163 : #d9d1fa;
-    out property <color> stroke: dark ? #ffffff1c : #13211d24;
-    out property <color> divider: dark ? #ffffff12 : #13211d14;
-    out property <color> text: dark ? #f4f1ff : #13211d;
+    out property <color> stroke: dark ? #ffffff1c : #1e153324;
+    out property <color> divider: dark ? #ffffff12 : #1e153314;
+    out property <color> text: dark ? #f4f1ff : #1e1533;
     out property <color> text2: dark ? #bdb5dc : #4f4a66;
     out property <color> text3: dark ? #8d86ad : #7a7592;
-    // The ink sidebar, like the dark footer of GZ Downloader and GZ Drop.
-    out property <color> side-text: #e4def9;
-    out property <color> side-hover: #ffffff14;
+    // Text on the lilac sidebar is ink; the selected tab is cut from the page.
+    out property <color> side-text: #1e1533d9;
+    out property <color> side-hover: #1e153314;
+    out property <color> side-pressed: #1e153324;
     // From the vulture's plumage. Lilac is the app's colour (the icon's background);
     // ink and the deep lilac are for marks and text on light backgrounds.
     out property <color> lilac: #c3b3ff;
     out property <color> lilac-deep: #6b4fd8;
-    out property <color> ink: #13211d;
-    out property <color> ink-soft: #13211dc0;
+    out property <color> ink: #1e1533;
+    out property <color> ink-soft: #1e1533c0;
     out property <color> cream: #f5efe4;
     out property <color> crop: #e8d3ad;
     out property <color> beak: #ffc83d;
     out property <color> legs: #e0a63a;
     out property <brush> accent: dark ? lilac : lilac-deep;
     out property <brush> on-accent: ink;
-    out property <color> subtle: dark ? #ffffff0f : #13211d0b;
-    out property <color> subtle-hover: dark ? #ffffff17 : #13211d12;
-    out property <color> success: dark ? #6ccb5f : #0f7b0f;
-    out property <color> success-bg: dark ? #393d1b : #dff6dd;
-    out property <color> warning: dark ? #fcd34d : #9d5d00;
-    out property <color> warning-bg: dark ? #433519 : #fff4ce;
-    out property <color> danger: dark ? #ff99a4 : #c42b1c;
-    out property <color> danger-bg: dark ? #442726 : #fde7e9;
-    out property <color> info-bg: dark ? #1f3346 : #e5f1fb;
+    out property <color> subtle: dark ? #ffffff0f : #1e15330b;
+    out property <color> subtle-hover: dark ? #ffffff17 : #1e153312;
+    // Status colours stay in the plumage's range: orchid for good news, the
+    // beak's gold for warnings, rose for errors and lilac for information.
+    out property <color> success: dark ? #f0a6ff : #9a2fb4;
+    out property <color> success-bg: dark ? #3a2352 : #f6e6fc;
+    out property <color> warning: dark ? #ffc83d : #9a5a00;
+    out property <color> warning-bg: dark ? #3d2c3a : #fff3d6;
+    out property <color> danger: dark ? #ff8fb4 : #c2185b;
+    out property <color> danger-bg: dark ? #47203e : #fde4ee;
+    out property <color> info-bg: dark ? #2a2350 : #ece6ff;
     out property <color> neutral-bg: dark ? #ffffff14 : #0000000d;
     out property <color> scrim: dark ? #000000a0 : #00000060;
     out property <length> radius: 16px;

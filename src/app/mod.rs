@@ -99,7 +99,44 @@ pub fn run() -> Result<(), slint::PlatformError> {
         }
     });
 
+    // The window only exists once the event loop is running: tint its title
+    // bar as soon as Windows hands out the handle (and give up after 3 s).
+    let weak = app.as_weak();
+    let title_timer = std::rc::Rc::new(slint::Timer::default());
+    let me = std::rc::Rc::downgrade(&title_timer);
+    let mut tries = 0;
+    title_timer.start(slint::TimerMode::Repeated, std::time::Duration::from_millis(30), move || {
+        tries += 1;
+        let done = weak.upgrade().is_none_or(|app| tint_title_bar(&app));
+        if done || tries > 100 {
+            if let Some(t) = me.upgrade() {
+                t.stop();
+            }
+        }
+    });
+
     app.run()
+}
+
+/// The title bar takes the lilac of the sidebar and the perch, with ink text,
+/// so the frame around the page is one piece. Returns whether it was done.
+fn tint_title_bar(app: &AppWindow) -> bool {
+    use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+    let handle = app.window().window_handle();
+    let Ok(raw) = HasWindowHandle::window_handle(&handle) else { return false };
+    match raw.as_raw() {
+        RawWindowHandle::Win32(h) => {
+            let lilac = app.global::<Theme>().get_lilac();
+            let ink = app.global::<Theme>().get_ink();
+            crate::sys::tint_title_bar(
+                h.hwnd.get(),
+                (lilac.red(), lilac.green(), lilac.blue()),
+                (ink.red(), ink.green(), ink.blue()),
+            );
+            true
+        }
+        _ => true,
+    }
 }
 
 fn apply_language(app: &AppWindow, setting: i32) {
@@ -179,13 +216,15 @@ pub(crate) fn rgb((r, g, b): (u8, u8, u8)) -> slint::Color {
     slint::Color::from_rgb_u8(r, g, b)
 }
 
-/// Stable, pleasant color for a name (used for letter avatars).
+/// Stable, pleasant color for a name (used for letter avatars). Hues run from
+/// blue through lilac and pink to orange, never green, like the rest of the app.
 pub(crate) fn name_color(name: &str) -> slint::Color {
     let mut h: u32 = 2166136261;
     for b in name.bytes() {
         h = (h ^ b as u32).wrapping_mul(16777619);
     }
-    rgb(crate::sunburst::hsl_to_rgb((h % 360) as f32, 0.45, 0.48))
+    let hue = (200 + h % 200) % 360;
+    rgb(crate::sunburst::hsl_to_rgb(hue as f32, 0.45, 0.48))
 }
 
 pub(crate) fn initial(name: &str) -> slint::SharedString {

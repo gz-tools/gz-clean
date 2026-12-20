@@ -83,6 +83,10 @@ export struct CleanItem {
     checked: bool,
     measured: bool,
     busy: bool,
+    // While cleaning, every chosen row turns into an egg for the vulture.
+    egg: bool,
+    // Bites taken from the egg: 1 cracked, 2 open, 3 eaten.
+    nibbles: int,
 }
 
 export global Clean {

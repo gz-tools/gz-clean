@@ -31,8 +31,8 @@ export component PrimaryButton inherits Rectangle {
     vertical-stretch: 0;
     border-radius: 10px;
     background: !root.enabled ? Theme.neutral-bg
-        : touch.pressed ? (root.soft ? Theme.soft-hover.darker(6%) : Theme.dark ? Theme.lilac.darker(14%) : #34504a)
-        : touch.has-hover ? (root.soft ? Theme.soft-hover : Theme.dark ? Theme.lilac.darker(7%) : #28423a)
+        : touch.pressed ? (root.soft ? Theme.soft-hover.darker(6%) : Theme.dark ? Theme.lilac.darker(14%) : #3a2d63)
+        : touch.has-hover ? (root.soft ? Theme.soft-hover : Theme.dark ? Theme.lilac.darker(7%) : #2e2350)
         : root.fill;
     animate background { duration: 140ms; easing: ease; }
     border-width: focus.has-focus ? 2px : 0;
@@ -105,7 +105,7 @@ export component PageHeader inherits VerticalLayout {
     }
 }
 
-/// A tab in the ink sidebar: the selected one is a lilac pill with ink text.
+/// A tab in the lilac sidebar: the selected one is a pill in the page's colour.
 export component NavItem inherits Rectangle {
     in property <image> icon;
     in property <string> label;
@@ -113,7 +113,7 @@ export component NavItem inherits Rectangle {
     callback clicked;
     height: 42px;
     border-radius: 10px;
-    background: root.selected ? Theme.lilac : touch.has-hover ? Theme.side-hover : transparent;
+    background: root.selected ? Theme.window : touch.pressed ? Theme.side-pressed : touch.has-hover ? Theme.side-hover : transparent;
     animate background { duration: 140ms; easing: ease; }
     accessible-role: tab;
     accessible-label: root.label;
@@ -129,14 +129,14 @@ export component NavItem inherits Rectangle {
             cross-axis-self-alignment: center;
             width: 18px;
             height: 18px;
-            tint: root.selected ? Theme.ink : Theme.side-text;
+            tint: root.selected ? Theme.accent : Theme.side-text;
         }
         Text {
             text: root.label;
             vertical-alignment: center;
             font-size: 16px;
             font-weight: 600;
-            color: root.selected ? Theme.ink : Theme.side-text;
+            color: root.selected ? Theme.text : Theme.side-text;
         }
     }
 

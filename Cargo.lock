@@ -1713,6 +1713,7 @@ dependencies = [
  "blake3",
  "dirs",
  "image",
+ "raw-window-handle",
  "rayon",
  "rfd",
  "serde",
@@ -4296,6 +4297,7 @@ dependencies = [
  "i-slint-renderer-software",
  "once_cell",
  "pin-weak",
+ "raw-window-handle",
  "slint-macros",
  "vtable",
 ]
