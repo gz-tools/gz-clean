@@ -1,0 +1,49 @@
+[package]
+name = "gz-clean"
+version = "0.1.0"
+edition = "2021"
+description = "Fast, lightweight disk space analyzer and program uninstaller for Windows"
+license = "MIT"
+repository = "https://github.com/gontzi/gz-clean"
+readme = "README.md"
+keywords = ["windows", "disk-usage", "uninstaller", "cleaner"]
+categories = ["filesystem"]
+
+[dependencies]
+slint = { version = "1.19", default-features = false, features = ["std", "backend-winit", "renderer-femtovg", "renderer-software", "accessibility", "compat-1-2"] }
+rayon = "1.12"
+blake3 = "1.8"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+dirs = "7"
+sys-locale = "0.3"
+
+[target.'cfg(windows)'.dependencies]
+rfd = { version = "0.18", default-features = false }
+winreg = "0.56"
+windows = { version = "0.101", features = [
+    "Win32_Foundation",
+    "Win32_Storage_FileSystem",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+    "Win32_Graphics_Gdi",
+    "Win32_System_Restore",
+    "Win32_System_Com",
+    "Management_Deployment",
+    "ApplicationModel",
+    "Foundation",
+    "Foundation_Collections",
+] }
+
+[build-dependencies]
+slint-build = "1.19"
+
+[target.'cfg(windows)'.build-dependencies]
+winresource = "0.1"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
