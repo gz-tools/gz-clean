@@ -61,8 +61,8 @@ impl Id {
                 "Archivos temporales que crean Windows y los instaladores.",
             ),
             Id::BrowserCache => tx(
-                "Copies of web pages kept by Chrome, Edge, Firefox, Brave and Opera. Your passwords and history are kept. Close the browser first.",
-                "Copias de páginas web que guardan Chrome, Edge, Firefox, Brave y Opera. Tus contraseñas e historial se mantienen. Cierra el navegador antes.",
+                "Copies of web pages kept by Chrome, Edge, Firefox, Brave, Vivaldi and Opera. Your passwords and history are kept. Close the browser first.",
+                "Copias de páginas web que guardan Chrome, Edge, Firefox, Brave, Vivaldi y Opera. Tus contraseñas e historial se mantienen. Cierra el navegador antes.",
             ),
             Id::UpdateCache => tx(
                 "Update files Windows already installed.",
@@ -108,7 +108,6 @@ fn env_path(k: &str) -> Option<PathBuf> {
 /// Folders whose whole content can be deleted for an item.
 fn folders(id: Id) -> Vec<PathBuf> {
     let local = env_path("LOCALAPPDATA");
-    let roaming = env_path("APPDATA");
     let windir = env_path("SystemRoot").or_else(|| env_path("windir"));
     let program_data = env_path("ProgramData");
     let mut v = Vec::new();
@@ -150,7 +149,6 @@ fn folders(id: Id) -> Vec<PathBuf> {
                     }
                 }
             }
-            let _ = roaming;
         }
         Id::RecycleBin | Id::Thumbnails | Id::OldDownloads => {}
     }

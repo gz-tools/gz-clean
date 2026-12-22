@@ -58,16 +58,23 @@ pub fn count(n: u64) -> String {
     out
 }
 
+/// A count with its noun: `1 file`, `1,234 files`.
+pub fn counted(n: u64, one: &str, many: &str) -> String {
+    format!("{} {}", count(n), if n == 1 { one } else { many })
+}
+
 /// Formats a duration in seconds: `0.8 s`, `12 s`, `2 min 5 s`.
 pub fn duration(secs: f64) -> String {
     if secs < 10.0 {
         decimal_sep(&format!("{secs:.1} s"))
-    } else if secs < 60.0 {
-        format!("{secs:.0} s")
     } else {
-        let m = (secs / 60.0).floor() as u64;
-        let s = (secs - m as f64 * 60.0).round() as u64;
-        format!("{m} min {s} s")
+        // Round first, so that 119.7 is "2 min 0 s" and never "1 min 60 s".
+        let total = secs.round() as u64;
+        if total < 60 {
+            format!("{total} s")
+        } else {
+            format!("{} min {} s", total / 60, total % 60)
+        }
     }
 }
 
@@ -80,7 +87,7 @@ pub fn percent(fraction: f64) -> String {
     if p >= 10.0 || p == 0.0 {
         format!("{p:.0}%")
     } else {
-        decimal_sep(&format!("{p:.1}%"))
+        decimal_sep(&format!("{}%", trim_zeros(&format!("{p:.1}"))))
     }
 }
 
@@ -92,6 +99,15 @@ pub fn date(unix_secs: i64) -> String {
     let days = unix_secs.div_euclid(86_400);
     let (y, m, d) = civil_from_days(days);
     format!("{y:04}-{m:02}-{d:02}")
+}
+
+/// An ISO date (`2024-08-11`) the way people read it: `11/08/2024` in Spanish.
+/// English keeps the ISO order, which means the same in every country.
+pub fn show_date(iso: &str) -> String {
+    match (lang(), iso.split('-').collect::<Vec<_>>().as_slice()) {
+        (Lang::Es, [y, m, d]) => format!("{d}/{m}/{y}"),
+        _ => iso.to_string(),
+    }
 }
 
 /// Converts days since 1970-01-01 into a (year, month, day) civil date.
@@ -126,5 +142,15 @@ mod tests {
         assert_eq!(count(12), "12");
         assert_eq!(date(0), "");
         assert_eq!(date(1_700_000_000), "2023-11-14");
+        assert_eq!(show_date("2023-11-14"), "2023-11-14");
+        assert_eq!(show_date(""), "");
+        assert_eq!(counted(1, "file", "files"), "1 file");
+        assert_eq!(counted(1234, "file", "files"), "1,234 files");
+        assert_eq!(duration(0.84), "0.8 s");
+        assert_eq!(duration(59.8), "1 min 0 s");
+        assert_eq!(duration(119.7), "2 min 0 s");
+        assert_eq!(percent(0.05), "5%");
+        assert_eq!(percent(0.054), "5.4%");
+        assert_eq!(percent(0.0004), "<0.1%");
     }
 }

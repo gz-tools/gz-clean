@@ -30,6 +30,7 @@ pub fn init(app: &AppWindow) {
     let w = app.as_weak();
     g.on_refresh(move || {
         if let Some(app) = w.upgrade() {
+            app.global::<Startup>().set_message("".into());
             load(&app);
         }
     });
@@ -137,5 +138,6 @@ fn update_summary(app: &AppWindow) {
 }
 
 pub fn relocalize(app: &AppWindow) {
+    app.global::<Startup>().set_message("".into());
     rebuild(app);
 }
