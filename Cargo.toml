@@ -1,6 +1,6 @@
 [package]
 name = "gz-clean"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2021"
 description = "Fast, lightweight disk space analyzer and program uninstaller for Windows"
 license = "MIT"
