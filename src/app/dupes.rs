@@ -44,8 +44,19 @@ pub fn init(app: &AppWindow) {
     g.on_choose_folder(move || {
         let Some(app) = w.upgrade() else { return };
         if let Some(dir) = sys::pick_folder(tx("Choose where to look for duplicates", "Elige dónde buscar duplicados")) {
-            app.global::<Dupes>().set_folder(dir.display().to_string().into());
-            with(|s| s.folder = dir);
+            let g = app.global::<Dupes>();
+            g.set_folder(dir.display().to_string().into());
+            let changed = with(|s| std::mem::replace(&mut s.folder, dir.clone()) != dir);
+            // The results on screen were of the other folder.
+            if changed && g.get_state() == 2 {
+                with(|s| {
+                    s.groups.clear();
+                    s.checked.clear();
+                });
+                rebuild(&app);
+                g.set_message("".into());
+                g.set_state(0);
+            }
         }
     });
     let w = app.as_weak();
