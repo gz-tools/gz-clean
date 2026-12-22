@@ -3,13 +3,13 @@
        wix build installer/gz-clean.wxs -ext WixToolset.UI.wixext -arch x64
          -d Version=X.Y.Z -d ExePath=target\release\gz-clean.exe -o gz-clean.msi -->
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs" xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
-  <Package Name="gz-clean"
+  <Package Name="GZ Clean"
            Manufacturer="gz-clean"
            Version="$(var.Version)"
            UpgradeCode="7d3f2a3e-6c1b-4f7e-9a51-3c2b8e0f4a11"
            Scope="perMachine"
            Compressed="yes">
-    <MajorUpgrade DowngradeErrorMessage="A newer version of gz-clean is already installed." />
+    <MajorUpgrade DowngradeErrorMessage="A newer version of GZ Clean is already installed." />
     <MediaTemplate EmbedCab="yes" />
 
     <Icon Id="AppIcon" SourceFile="assets\icon.ico" />
@@ -24,7 +24,7 @@
           <File Id="GzCleanExe" Source="$(var.ExePath)" KeyPath="yes">
             <Shortcut Id="StartMenuShortcut"
                       Directory="ProgramMenuFolder"
-                      Name="gz-clean"
+                      Name="GZ Clean"
                       Description="Disk space analyzer, cleaner and uninstaller"
                       WorkingDirectory="INSTALLFOLDER"
                       Icon="AppIcon"
@@ -35,7 +35,7 @@
     </StandardDirectory>
     <StandardDirectory Id="ProgramMenuFolder" />
 
-    <Feature Id="Main" Title="gz-clean">
+    <Feature Id="Main" Title="GZ Clean">
       <ComponentRef Id="MainExecutable" />
     </Feature>
   </Package>

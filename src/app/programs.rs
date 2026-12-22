@@ -417,7 +417,7 @@ fn start_uninstall(app: &AppWindow) {
                     tx("Creating a restore point… (this can take a minute)", "Creando un punto de restauración… (puede tardar un minuto)").into(),
                 )
             }));
-            let made = sys::create_restore_point("gz-clean");
+            let made = sys::create_restore_point("GZ Clean");
             ui(Box::new(|app| app.global::<Programs>().set_restoring(false)));
             if let RestorePoint::Failed(reason) = made {
                 ui(Box::new(move |app| {

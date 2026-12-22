@@ -11,8 +11,8 @@ fn main() {
         let mut res = winresource::WindowsResource::new();
         res.set_icon("assets/icon.ico");
         res.set_manifest_file("assets/gz-clean.manifest");
-        res.set("ProductName", "gz-clean");
-        res.set("FileDescription", "gz-clean");
+        res.set("ProductName", "GZ Clean");
+        res.set("FileDescription", "GZ Clean");
         res.set("LegalCopyright", "MIT License");
         res.compile().expect("Windows resources failed");
     }
