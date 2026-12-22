@@ -1,2 +1,3 @@
 /target
 *.ntfs
+__pycache__/
