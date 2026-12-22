@@ -13,8 +13,8 @@ ES = {
     "Startup": "Inicio",
     "Duplicates": "Duplicados",
     "Settings": "Ajustes",
-    "Free up space safely. Nothing important is deleted: your documents, photos and passwords are not touched.":
-        "Libera espacio de forma segura. No se borra nada importante: tus documentos, fotos y contraseñas no se tocan.",
+    "Free up space safely. Your passwords and personal folders are not touched; old downloads, only if you tick them.":
+        "Libera espacio de forma segura. Tus contraseñas y carpetas personales no se tocan; las descargas antiguas, solo si las marcas.",
     "Analyze to see how much space you can free.": "Analiza para ver cuánto espacio puedes liberar.",
     "Analyzing…": "Analizando…",
     "Cleaning…": "Limpiando…",
@@ -22,8 +22,15 @@ ES = {
     "Analyze": "Analizar",
     "Analyze again": "Volver a analizar",
     "Clean up now?": "¿Limpiar ahora?",
-    "{} will be freed. Old downloads go to the Recycle Bin; everything else is deleted. Close your browsers first so their cache can be removed.":
-        "Se liberarán {}. Las descargas antiguas van a la Papelera; lo demás se borra. Cierra los navegadores antes para que se pueda borrar su caché.",
+    "{} will be cleaned up.": "Se limpiarán {}.",
+    "Old downloads go to the Recycle Bin; everything else is deleted for good.":
+        "Las descargas antiguas van a la Papelera; lo demás se borra definitivamente.",
+    "It is deleted for good, without going through the Recycle Bin.": "Se borra definitivamente, sin pasar por la Papelera.",
+    "Close your browsers first so their cache can be removed.": "Cierra antes los navegadores para que se pueda borrar su caché.",
+    "Close": "Cerrar",
+    "Size": "Tamaño",
+    "Show": "Mostrar",
+    "Order": "Orden",
     "Cancel": "Cancelar",
     "Show in Explorer": "Mostrar en el Explorador",
     "Find identical files and keep just one copy. Program and Windows folders are never searched.":
@@ -37,11 +44,11 @@ ES = {
     "Search": "Buscar",
     "Keep oldest": "Conservar el más antiguo",
     "Keep newest": "Conservar el más reciente",
-    "Select none": "No seleccionar ninguno",
+    "Select none": "Quitar selección",
     "Look for duplicate files": "Busca archivos duplicados",
     "Choose a folder and press Search.": "Elige una carpeta y pulsa Buscar.",
     "No duplicates found": "No hay duplicados",
-    "Every file in this folder is unique.": "Todos los archivos de esta carpeta son únicos.",
+    "No two files over the chosen size are the same in this folder.": "En esta carpeta no hay dos archivos iguales por encima del tamaño elegido.",
     "Move to Recycle Bin": "Mover a la Papelera",
     "Move duplicates to the Recycle Bin?": "¿Mover los duplicados a la Papelera?",
     "At least one copy of every file is always kept.": "Siempre se conserva al menos una copia de cada archivo.",
@@ -61,11 +68,10 @@ ES = {
     "Looking for installed programs…": "Buscando programas instalados…",
     "No programs found": "No se encontraron programas",
     "Try another search.": "Prueba con otra búsqueda.",
-    "{} selected · {}": "{} seleccionados · {}",
-    "Clear": "Quitar selección",
+    "{} selected · {}": "Selección: {} · {}",
     "Uninstall": "Desinstalar",
-    "If an uninstall window appears, follow its steps. gz-clean waits for each program before starting the next one.":
-        "Si aparece una ventana de desinstalación, sigue sus pasos. gz-clean espera a que termine cada programa antes de empezar con el siguiente.",
+    "If an uninstall window appears, follow its steps. GZ Clean waits for each program before starting the next one.":
+        "Si aparece una ventana de desinstalación, sigue sus pasos. GZ Clean espera a que termine cada programa antes de empezar con el siguiente.",
     "Done": "Listo",
     "Leftovers found": "Restos encontrados",
     "Folders go to the Recycle Bin and registry keys are backed up before deletion, so you can undo this. Items marked \\\"Check first\\\" might belong to another program.":
@@ -73,13 +79,16 @@ ES = {
     "Select safe ones": "Seleccionar los seguros",
     "Select all": "Seleccionar todo",
     "Skip": "Omitir",
-    "Delete selected ({})": "Eliminar seleccionados ({})",
+    "Delete selected ({})": "Borrar seleccionados ({})",
+    "Delete the selected leftovers?": "¿Borrar los restos seleccionados?",
+    "Folders go to the Recycle Bin and registry keys are backed up first.":
+        "Las carpetas van a la Papelera y las claves del registro se guardan antes en una copia.",
     "Uninstall 1 program?": "¿Desinstalar 1 programa?",
     "Uninstall {} programs?": "¿Desinstalar {} programas?",
-    "The program will be removed from your computer. Afterwards gz-clean will look for leftovers.":
-        "El programa se quitará del ordenador. Después gz-clean buscará los restos que deje.",
-    "The programs will be removed one after another. Afterwards gz-clean will look for leftovers.":
-        "Los programas se quitarán uno detrás de otro. Después gz-clean buscará los restos que dejen.",
+    "The program will be removed from your computer. Afterwards GZ Clean will look for leftovers.":
+        "El programa se quitará del ordenador. Después GZ Clean buscará los restos que deje.",
+    "The programs will be removed one after another. Afterwards GZ Clean will look for leftovers.":
+        "Los programas se quitarán uno detrás de otro. Después GZ Clean buscará los restos que dejen.",
     "Could not create a restore point": "No se pudo crear un punto de restauración",
     "Windows could not create a System Restore point ({}). It is usually because System Protection is turned off. Continue without it?":
         "Windows no pudo crear un punto de restauración ({}). Normalmente es porque la Protección del sistema está desactivada. ¿Continuar sin él?",
@@ -90,8 +99,8 @@ ES = {
     "Light": "Claro",
     "Dark": "Oscuro",
     "Create a restore point before uninstalling": "Crear un punto de restauración antes de desinstalar",
-    "If something goes wrong, Windows can go back to how it was. Takes a few seconds more.":
-        "Si algo sale mal, Windows puede volver a como estaba. Tarda unos segundos más.",
+    "If something goes wrong, Windows can go back to how it was. It can take up to a minute.":
+        "Si algo sale mal, Windows puede volver a como estaba. Puede tardar hasta un minuto.",
     "Uninstall silently when possible": "Desinstalar en silencio cuando se pueda",
     "Programs that support it are removed without showing their uninstall wizard.":
         "Los programas que lo permiten se quitan sin mostrar su asistente de desinstalación.",
@@ -103,8 +112,8 @@ ES = {
     "Icons by Lucide (ISC license). Gabarito font (OFL license).": "Iconos de Lucide (licencia ISC). Tipografía Gabarito (licencia OFL).",
     "Fast scan": "Análisis rápido",
     "See what is taking up space on your computer.": "Descubre qué ocupa espacio en tu ordenador.",
-    "gz-clean is not running as administrator. Scans will work, but more slowly.":
-        "gz-clean no funciona como administrador. Los análisis funcionarán, pero más despacio.",
+    "GZ Clean is not running as administrator. Scans will work, but more slowly.":
+        "GZ Clean no funciona como administrador. Los análisis funcionarán, pero más despacio.",
     "Analyze a single folder": "Analizar una sola carpeta",
     "Choose folder…": "Elegir carpeta…",
     "Analyzing {}": "Analizando {}",
@@ -131,11 +140,13 @@ ES = {
     "Anything left over here?": "¿Sobra algo por aquí?",
     "Sniffing for leftovers…": "Olfateando restos…",
     "I smell {} of leftovers": "Huelo {} de restos",
+    "What shall I clear away?": "¿Qué recojo?",
     "Not a crumb left here": "Aquí no queda ni una miga",
     "Sniffing out programs…": "Olfateando programas…",
     "No backup this time?": "¿Sin copia esta vez?",
     "First, a backup just in case": "Antes, una copia por si acaso",
     "Yum… ({} of {})": "Ñam… ({} de {})",
+    "I'm done here": "Aquí ya he terminado",
     "Shall I eat this one?": "¿Me como este?",
     "Shall I eat these {}?": "¿Me como estos {}?",
     "Which program don't you use anymore?": "¿Qué programa ya no usas?",
@@ -149,16 +160,16 @@ ES = {
     "Force removal of the one that failed": "Quitar a la fuerza el que ha fallado",
     "Force removal of the {} that failed": "Quitar a la fuerza los {} que han fallado",
     "Force removal?": "¿Quitar a la fuerza?",
-    "For programs whose uninstaller failed: gz-clean looks for their folders and registry keys, and for their entry in the list of installed programs, so you can delete them. Folders go to the Recycle Bin and keys are backed up first. Use it only for programs that are broken or will not go away.": "Para programas cuyo desinstalador ha fallado: gz-clean busca sus carpetas y claves del registro, y su entrada en la lista de programas instalados, para que puedas borrarlas. Las carpetas van a la Papelera y las claves se guardan antes en una copia. Úsalo solo con programas rotos o que no hay manera de quitar.",
+    "For programs whose uninstaller failed: GZ Clean looks for their folders and registry keys, and for their entry in the list of installed programs, so you can delete them. Folders go to the Recycle Bin and keys are backed up first. Use it only for programs that are broken or will not go away.": "Para programas cuyo desinstalador ha fallado: GZ Clean busca sus carpetas y claves del registro, y su entrada en la lista de programas instalados, para que puedas borrarlas. Las carpetas van a la Papelera y las claves se guardan antes en una copia. Úsalo solo con programas rotos o que no hay manera de quitar.",
     "Look for remains": "Buscar sus restos",
     "Updates": "Actualizaciones",
     "Checking…": "Buscando…",
     "You have the latest version ({}).": "Tienes la última versión ({}).",
     "Downloading version {}… {}%": "Descargando la versión {}… {}%",
-    "Version {} is ready: it installs as soon as nothing is running, and gz-clean opens again by itself.": "La versión {} está lista: se instala en cuanto no haya nada en marcha y gz-clean se vuelve a abrir solo.",
-    "Could not check for updates ({}).": "No se pudo buscar actualizaciones ({}).",
+    "Version {} is ready: it installs as soon as nothing is running, and GZ Clean opens again by itself.": "La versión {} está lista: se instala en cuanto no haya nada en marcha y GZ Clean se vuelve a abrir solo.",
+    "Could not look for the update or download it ({}).": "No se pudo buscar o descargar la actualización ({}).",
     "Could not install the new version ({}).": "No se pudo instalar la versión nueva ({}).",
-    "gz-clean looks for new versions when it opens and every 6 hours, and installs them by itself.": "gz-clean busca versiones nuevas al abrirse y cada 6 horas, y las instala solo.",
+    "GZ Clean looks for new versions when it opens and every 6 hours, and installs them by itself.": "GZ Clean busca versiones nuevas al abrirse y cada 6 horas, y las instala solo.",
     "Check for updates": "Buscar actualizaciones",
 }
 

@@ -1,8 +1,8 @@
 // "Clean up" page: quick wins to free space.
 
-import { ScrollView, Spinner } from "std-widgets.slint";
+import { ScrollView } from "std-widgets.slint";
 import { Theme, Icons } from "../theme.slint";
-import { Card, Icon, PageHeader, InfoBar, Dialog, PrimaryButton, SoftButton, Tick } from "../components.slint";
+import { Card, Icon, InfoBar, Dialog, Loader, PrimaryButton, SoftButton, Tick } from "../components.slint";
 import { Clean } from "../globals.slint";
 import { Bird, Ease } from "../bird.slint";
 
@@ -128,7 +128,8 @@ export component CleanPage inherits Rectangle {
                 spacing: 8px;
                 padding-right: 12px;
                 for item[i] in Clean.items: Card {
-                    min-height: 76px;
+                    // Three lines of text in a narrow window need more.
+                    min-height: max(76px, about.preferred-height + 44px);
                     // The vulture hops to the row being cleaned and eats its egg.
                     property <bool> eating: Clean.current == i;
                     changed eating => {
@@ -154,6 +155,7 @@ export component CleanPage inherits Rectangle {
                         spacing: 16px;
                         Tick {
                             checked: item.checked;
+                            label: item.name;
                             enabled: Clean.state != 1 && Clean.state != 3;
                             cross-axis-self-alignment: center;
                             width: 24px;
@@ -163,7 +165,7 @@ export component CleanPage inherits Rectangle {
                             width: 40px;
                             height: 40px;
                             cross-axis-self-alignment: center;
-                            border-radius: 8px;
+                            border-radius: Theme.radius-small;
                             background: Theme.soft;
                             if !item.egg: Icon {
                                 source: root.icon-for(item.icon);
@@ -186,15 +188,14 @@ export component CleanPage inherits Rectangle {
                                 font-weight: 600;
                                 color: Theme.text;
                             }
-                            Text {
+                            about := Text {
                                 text: item.description;
                                 font-size: 12px;
                                 color: Theme.text2;
                                 wrap: word-wrap;
                             }
                         }
-                        if item.busy: Spinner {
-                            indeterminate: true;
+                        if item.busy: Loader {
                             width: 20px;
                             height: 20px;
                             cross-axis-self-alignment: center;
@@ -235,7 +236,6 @@ export component CleanPage inherits Rectangle {
                 SoftButton {
                     text: Clean.state == 0 ? @tr("Analyze") : @tr("Analyze again");
                     icon: Icons.refresh;
-                    colorize-icon: true;
                     enabled: Clean.state != 1 && Clean.state != 3;
                     cross-axis-self-alignment: center;
                     clicked => { Clean.analyze(); }
@@ -253,9 +253,12 @@ export component CleanPage inherits Rectangle {
 
     if root.confirm: Dialog {
         title: @tr("Clean up now?");
-        message: @tr("{} will be freed. Old downloads go to the Recycle Bin; everything else is deleted. Close your browsers first so their cache can be removed.", Clean.total);
+        message: @tr("{} will be cleaned up.", Clean.total) + " "
+            + (Clean.has-downloads ? @tr("Old downloads go to the Recycle Bin; everything else is deleted for good.") : @tr("It is deleted for good, without going through the Recycle Bin."))
+            + (Clean.has-browsers ? " " + @tr("Close your browsers first so their cache can be removed.") : "");
         confirm-text: @tr("Clean now");
         cancel-text: @tr("Cancel");
+        danger: true;
         confirmed => {
             root.confirm = false;
             Clean.clean();

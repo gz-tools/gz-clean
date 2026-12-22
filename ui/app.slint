@@ -2,7 +2,7 @@
 
 import { Palette } from "std-widgets.slint";
 import { Theme, Icons } from "theme.slint";
-import { NavItem } from "components.slint";
+import { NavItem, Tip, TipLayer } from "components.slint";
 import { Bird, Voice, Perch, Forager } from "bird.slint";
 import { Space, Clean, Programs, Startup, Dupes, Settings, Nav, Updates } from "globals.slint";
 import { SpacePage } from "pages/space.slint";
@@ -12,7 +12,7 @@ import { StartupPage } from "pages/startup.slint";
 import { DupesPage } from "pages/dupes.slint";
 import { SettingsPage } from "pages/settings.slint";
 
-export { Theme, Space, Clean, Programs, Startup, Dupes, Settings, Nav, Palette, Bird, Voice, Updates }
+export { Theme, Space, Clean, Programs, Startup, Dupes, Settings, Nav, Palette, Bird, Voice, Updates, Tip }
 
 export component AppWindow inherits Window {
     title: "GZ Clean";
@@ -24,6 +24,10 @@ export component AppWindow inherits Window {
     background: Theme.window;
     default-font-size: 14px;
     default-font-family: "Gabarito";
+
+    // A tooltip never outlives its page.
+    property <int> page: Nav.page;
+    changed page => { Tip.text = ""; }
 
     // Watches the pointer and the keyboard without taking anything away from
     // the page: the bird follows the pointer with its eye and wakes up.
@@ -122,7 +126,7 @@ export component AppWindow inherits Window {
                             page: Nav.page;
                             away: forager.away && Bird.forage-page == Nav.page;
                             hint: Nav.page == 0 ? (Space.state == 1 ? @tr("Analyzing {}", Space.scan-target) : Space.state == 2 ? "" : @tr("See what is taking up space on your computer."))
-                                : Nav.page == 1 ? @tr("Free up space safely. Nothing important is deleted: your documents, photos and passwords are not touched.")
+                                : Nav.page == 1 ? @tr("Free up space safely. Your passwords and personal folders are not touched; old downloads, only if you tick them.")
                                 : Nav.page == 2 ? (Programs.state == 1 ? Programs.count-label : "")
                                 : Nav.page == 3 ? @tr("Programs that open by themselves when you turn on your computer. Turning them off makes Windows start faster. Nothing is uninstalled.")
                                 : Nav.page == 4 ? @tr("Find identical files and keep just one copy. Program and Windows folders are never searched.")
@@ -149,4 +153,6 @@ export component AppWindow inherits Window {
             }
         }
     }
+
+    TipLayer { }
 }

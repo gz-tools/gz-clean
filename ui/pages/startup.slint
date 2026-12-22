@@ -1,14 +1,14 @@
 // "Startup" page: programs that open with Windows.
 
-import { ListView, Spinner } from "std-widgets.slint";
+import { ListView } from "std-widgets.slint";
 import { Theme, Icons } from "../theme.slint";
-import { Card, Icon, PageHeader, InfoBar, Badge, Avatar, EmptyState, IconButton, Toggle } from "../components.slint";
+import { Card, InfoBar, Badge, Avatar, EmptyState, IconButton, Loader, Toggle } from "../components.slint";
 import { Startup, StartupItem } from "../globals.slint";
 
 component StartupRow inherits Rectangle {
     in property <StartupItem> item;
     height: 62px;
-    border-radius: 6px;
+    border-radius: Theme.radius-small;
     background: touch.has-hover ? Theme.subtle : transparent;
     touch := TouchArea { }
     HorizontalLayout {
@@ -47,13 +47,15 @@ component StartupRow inherits Rectangle {
         IconButton {
             icon: Icons.folder-open;
             tooltip: @tr("Show in Explorer");
+            enabled: root.item.can-reveal;
             cross-axis-self-alignment: center;
             clicked => { Startup.reveal(root.item.id); }
         }
         Toggle {
             checked: root.item.enabled;
             cross-axis-self-alignment: center;
-            toggled => { Startup.toggle(root.item.id, self.checked); }
+            label: root.item.name;
+            toggled(on) => { Startup.toggle(root.item.id, on); }
         }
     }
 }
@@ -80,24 +82,24 @@ export component StartupPage inherits Rectangle {
             IconButton {
                 icon: Icons.refresh;
                 tooltip: @tr("Refresh");
+                enabled: !Startup.loading;
                 clicked => { Startup.refresh(); }
             }
         }
         Card {
             vertical-stretch: 1;
-            if Startup.loading: Spinner {
-                indeterminate: true;
-                width: 40px;
-                height: 40px;
-            }
+            if Startup.loading: Loader { }
             if !Startup.loading && Startup.items.length == 0: EmptyState {
                 icon: Icons.rocket;
                 title: @tr("Nothing starts with Windows");
                 text: @tr("No programs are set to open when you sign in.");
             }
-            if !Startup.loading: ListView {
-                for item in Startup.items: StartupRow {
-                    item: item;
+            if !Startup.loading: VerticalLayout {
+                padding: 6px;
+                ListView {
+                    for item in Startup.items: StartupRow {
+                        item: item;
+                    }
                 }
             }
         }

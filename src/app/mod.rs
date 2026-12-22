@@ -78,6 +78,9 @@ pub fn run() -> Result<(), slint::PlatformError> {
             v.set(seen);
             first
         });
+        if page == 0 {
+            space::entered(&app);
+        }
         if first {
             match page {
                 1 => clean::analyze(&app),

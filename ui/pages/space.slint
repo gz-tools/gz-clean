@@ -1,8 +1,8 @@
 // "Space" page: pick a drive, scan it, explore the ring chart.
 
-import { ListView, Spinner } from "std-widgets.slint";
+import { ListView } from "std-widgets.slint";
 import { Theme, Icons } from "../theme.slint";
-import { Card, Icon, PageHeader, Badge, UsageBar, InfoBar, Dialog, IconButton, EmptyState, PrimaryButton, SoftButton } from "../components.slint";
+import { Card, Icon, Badge, UsageBar, InfoBar, Dialog, IconButton, EmptyState, Loader, PrimaryButton, SoftButton } from "../components.slint";
 import { Space, DriveItem } from "../globals.slint";
 
 component DriveCard inherits Card {
@@ -16,7 +16,7 @@ component DriveCard inherits Card {
             width: 44px;
             height: 44px;
             cross-axis-self-alignment: center;
-            border-radius: 10px;
+            border-radius: Theme.radius-small;
             background: Theme.soft;
             Icon {
                 source: Icons.drive;
@@ -85,8 +85,9 @@ component RingChart inherits Rectangle {
             animate opacity { duration: 120ms; }
         }
 
-        // Center disc: current folder, or the hovered item.
-        Rectangle {
+        // Center disc: current folder, or the hovered item. The text shrinks
+        // with it in small windows.
+        disc := Rectangle {
             width: parent.width * 0.262;
             height: self.width;
             border-radius: self.width / 2;
@@ -95,9 +96,9 @@ component RingChart inherits Rectangle {
             border-color: Theme.stroke;
             VerticalLayout {
                 alignment: center;
-                padding: 10px;
-                spacing: 2px;
-                if Space.can-go-up && Space.hovered < 0: Icon {
+                padding: min(10px, disc.width * 0.06);
+                spacing: min(2px, disc.width * 0.013);
+                if Space.can-go-up && Space.hovered < 0 && disc.width > 100px: Icon {
                     source: Icons.arrow-up;
                     width: 16px;
                     height: 16px;
@@ -106,7 +107,7 @@ component RingChart inherits Rectangle {
                 }
                 Text {
                     text: Space.center-title;
-                    font-size: 13px;
+                    font-size: clamp(disc.width * 0.1, 10px, 13px);
                     font-weight: 600;
                     color: Theme.text;
                     horizontal-alignment: center;
@@ -114,14 +115,14 @@ component RingChart inherits Rectangle {
                 }
                 Text {
                     text: Space.center-size;
-                    font-size: 22px;
+                    font-size: clamp(disc.width * 0.19, 12px, 22px);
                     font-weight: 700;
                     color: Theme.text;
                     horizontal-alignment: center;
                 }
                 Text {
                     text: Space.center-detail;
-                    font-size: 11px;
+                    font-size: clamp(disc.width * 0.09, 9px, 11px);
                     color: Theme.text2;
                     horizontal-alignment: center;
                     overflow: elide;
@@ -156,7 +157,7 @@ component EntryRow inherits Rectangle {
     callback trash();
     in property <bool> busy;
     height: 52px;
-    border-radius: 6px;
+    border-radius: Theme.radius-small;
     background: root.selected ? Theme.subtle-hover : touch.has-hover ? Theme.subtle : transparent;
     property <bool> is-dir: Space.entries[root.index].is-dir;
 
@@ -250,46 +251,49 @@ export component SpacePage inherits Rectangle {
         if !Space.admin && !root.hide-admin-warning: InfoBar {
             kind: 2;
             closed => { root.hide-admin-warning = true; }
-            text: @tr("gz-clean is not running as administrator. Scans will work, but more slowly.");
+            text: @tr("GZ Clean is not running as administrator. Scans will work, but more slowly.");
         }
         if Space.message != "": InfoBar {
             kind: Space.message-kind;
             text: Space.message;
             closed => { Space.dismiss-message(); }
         }
-        HorizontalLayout {
-            alignment: start;
-            VerticalLayout {
-                width: min(760px, root.width - 64px);
-                spacing: 10px;
-                for d in Space.drives: DriveCard {
-                    drive: d;
-                    scan => { Space.scan-drive(d.path); }
-                }
-                Card {
-                    height: 64px;
-                    HorizontalLayout {
-                        padding: 16px;
-                        spacing: 16px;
+        VerticalLayout {
+            spacing: 10px;
+            for d in Space.drives: DriveCard {
+                drive: d;
+                scan => { Space.scan-drive(d.path); }
+            }
+            Card {
+                height: 84px;
+                HorizontalLayout {
+                    padding: 16px;
+                    spacing: 16px;
+                    Rectangle {
+                        width: 44px;
+                        height: 44px;
+                        cross-axis-self-alignment: center;
+                        border-radius: Theme.radius-small;
+                        background: Theme.soft;
                         Icon {
                             source: Icons.folder-search;
-                            width: 22px;
-                            height: 22px;
-                            cross-axis-self-alignment: center;
-                            tint: Theme.text2;
+                            width: 24px;
+                            height: 24px;
+                            tint: Theme.accent;
                         }
-                        Text {
-                            text: @tr("Analyze a single folder");
-                            font-size: 14px;
-                            color: Theme.text;
-                            vertical-alignment: center;
-                            horizontal-stretch: 1;
-                        }
-                        SoftButton {
-                            text: @tr("Choose folder…");
-                            cross-axis-self-alignment: center;
-                            clicked => { Space.scan-folder(); }
-                        }
+                    }
+                    Text {
+                        text: @tr("Analyze a single folder");
+                        font-size: 15px;
+                        font-weight: 600;
+                        color: Theme.text;
+                        vertical-alignment: center;
+                        horizontal-stretch: 1;
+                    }
+                    SoftButton {
+                        text: @tr("Choose folder…");
+                        cross-axis-self-alignment: center;
+                        clicked => { Space.scan-folder(); }
                     }
                 }
             }
@@ -301,8 +305,7 @@ export component SpacePage inherits Rectangle {
     if Space.state == 1: VerticalLayout {
         alignment: center;
         spacing: 18px;
-        Spinner {
-            indeterminate: true;
+        Loader {
             width: 56px;
             height: 56px;
             cross-axis-self-alignment: center;
@@ -365,8 +368,8 @@ export component SpacePage inherits Rectangle {
 
     // ---- 2: results ---------------------------------------------------------
     if Space.state == 2: VerticalLayout {
-        padding: 20px;
-        padding-top: 16px;
+        padding: 32px;
+        padding-top: 20px;
         spacing: 12px;
 
         HorizontalLayout {
@@ -375,6 +378,7 @@ export component SpacePage inherits Rectangle {
             IconButton {
                 icon: Icons.arrow-left;
                 tooltip: @tr("Choose another drive");
+                enabled: !Space.trashing;
                 cross-axis-self-alignment: center;
                 clicked => { Space.new-scan(); }
             }
@@ -404,7 +408,7 @@ export component SpacePage inherits Rectangle {
                         }
                         Rectangle {
                             width: crumb-text.preferred-width + 12px;
-                            border-radius: 4px;
+                            border-radius: Theme.radius-small;
                             background: crumb-touch.has-hover ? Theme.subtle : transparent;
                             crumb-text := Text {
                                 vertical-alignment: center;
@@ -436,6 +440,7 @@ export component SpacePage inherits Rectangle {
             IconButton {
                 icon: Icons.refresh;
                 tooltip: @tr("Analyze again");
+                enabled: !Space.trashing;
                 cross-axis-self-alignment: center;
                 clicked => { Space.rescan(); }
             }
@@ -452,20 +457,23 @@ export component SpacePage inherits Rectangle {
             vertical-stretch: 1;
             RingChart {
                 horizontal-stretch: 1;
-                min-width: 320px;
+                min-width: 240px;
             }
             Card {
-                width: clamp(root.width * 0.34, 320px, 440px);
+                width: clamp(root.width * 0.34, 300px, 440px);
                 VerticalLayout {
                     padding: 6px;
                     spacing: 4px;
-                    Text {
-                        text: "  " + @tr("Contents");
-                        font-size: 13px;
-                        font-weight: 600;
-                        color: Theme.text2;
+                    HorizontalLayout {
+                        padding-left: 10px;
                         height: 30px;
-                        vertical-alignment: center;
+                        Text {
+                            text: @tr("Contents");
+                            font-size: 13px;
+                            font-weight: 600;
+                            color: Theme.text2;
+                            vertical-alignment: center;
+                        }
                     }
                     if Space.entries.length == 0: EmptyState {
                         icon: Icons.folder-open;
@@ -495,6 +503,7 @@ export component SpacePage inherits Rectangle {
                         }
                     }
                     if Space.selected >= 0 && Space.selected < Space.entries.length: VerticalLayout {
+                        vertical-stretch: 0;
                         padding: 8px;
                         spacing: 8px;
                         Rectangle {
@@ -508,24 +517,23 @@ export component SpacePage inherits Rectangle {
                             color: Theme.text;
                             overflow: elide;
                         }
+                        // Two lines: the three do not fit side by side.
+                        SoftButton {
+                            text: @tr("Show in Explorer");
+                            icon: Icons.external;
+                            clicked => { Space.reveal-entry(Space.entries[Space.selected].id); }
+                        }
                         HorizontalLayout {
                             spacing: 8px;
                             if Space.entries[Space.selected].is-dir: SoftButton {
                                 text: @tr("Open");
-                                icon: Icons.folder-open;
-                                colorize-icon: true;
+                                horizontal-stretch: 1;
                                 clicked => { Space.open-entry(Space.entries[Space.selected].id); }
                             }
                             SoftButton {
-                                text: @tr("Show in Explorer");
-                                icon: Icons.external;
-                                colorize-icon: true;
-                                clicked => { Space.reveal-entry(Space.entries[Space.selected].id); }
-                            }
-                            SoftButton {
-                                text: @tr("Delete");
+                                text: @tr("Move to Recycle Bin");
                                 icon: Icons.trash;
-                                colorize-icon: true;
+                                horizontal-stretch: 1;
                                 enabled: !Space.trashing;
                                 clicked => { root.confirm-trash = true; }
                             }
@@ -557,8 +565,12 @@ export component SpacePage inherits Rectangle {
         danger: true;
         confirmed => {
             root.confirm-trash = false;
+            keys.focus();
             Space.trash-entry(Space.entries[Space.selected].id);
         }
-        cancelled => { root.confirm-trash = false; }
+        cancelled => {
+            root.confirm-trash = false;
+            keys.focus();
+        }
     }
 }

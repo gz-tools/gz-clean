@@ -1,8 +1,8 @@
 // "Settings" page.
 
-import { ComboBox, ScrollView, AboutSlint } from "std-widgets.slint";
+import { ScrollView, AboutSlint } from "std-widgets.slint";
 import { Theme, Icons } from "../theme.slint";
-import { Card, Icon, PageHeader, SoftButton, Toggle } from "../components.slint";
+import { Card, Icon, Select, SoftButton, Toggle } from "../components.slint";
 import { Settings, Updates } from "../globals.slint";
 
 component SettingRow inherits Card {
@@ -51,14 +51,15 @@ export component SettingsPage inherits Rectangle {
             SettingRow {
                 icon: Icons.globe;
                 title: @tr("Language");
-                description: "";
-                ComboBox {
+                Select {
+                    label: @tr("Language");
+                    on-card: true;
                     width: 200px;
                     cross-axis-self-alignment: center;
                     model: [@tr("Same as Windows"), "Español", "English"];
                     current-index: Settings.language;
-                    selected => {
-                        Settings.language = self.current-index;
+                    selected(i) => {
+                        Settings.language = i;
                         Settings.changed();
                     }
                 }
@@ -66,14 +67,15 @@ export component SettingsPage inherits Rectangle {
             SettingRow {
                 icon: Icons.app-window;
                 title: @tr("Theme");
-                description: "";
-                ComboBox {
+                Select {
+                    label: @tr("Theme");
+                    on-card: true;
                     width: 200px;
                     cross-axis-self-alignment: center;
                     model: [@tr("Same as Windows"), @tr("Light"), @tr("Dark")];
                     current-index: Settings.theme;
-                    selected => {
-                        Settings.theme = self.current-index;
+                    selected(i) => {
+                        Settings.theme = i;
                         Settings.changed();
                     }
                 }
@@ -81,12 +83,13 @@ export component SettingsPage inherits Rectangle {
             SettingRow {
                 icon: Icons.shield;
                 title: @tr("Create a restore point before uninstalling");
-                description: @tr("If something goes wrong, Windows can go back to how it was. Takes a few seconds more.");
+                description: @tr("If something goes wrong, Windows can go back to how it was. It can take up to a minute.");
                 Toggle {
                     checked: Settings.restore-point;
+                    label: @tr("Create a restore point before uninstalling");
                     cross-axis-self-alignment: center;
-                    toggled => {
-                        Settings.restore-point = self.checked;
+                    toggled(on) => {
+                        Settings.restore-point = on;
                         Settings.changed();
                     }
                 }
@@ -97,9 +100,10 @@ export component SettingsPage inherits Rectangle {
                 description: @tr("Programs that support it are removed without showing their uninstall wizard.");
                 Toggle {
                     checked: Settings.quiet-uninstall;
+                    label: @tr("Uninstall silently when possible");
                     cross-axis-self-alignment: center;
-                    toggled => {
-                        Settings.quiet-uninstall = self.checked;
+                    toggled(on) => {
+                        Settings.quiet-uninstall = on;
                         Settings.changed();
                     }
                 }
@@ -111,10 +115,10 @@ export component SettingsPage inherits Rectangle {
                 description: Updates.state == 1 ? @tr("Checking…")
                     : Updates.state == 2 ? @tr("You have the latest version ({}).", Settings.version)
                     : Updates.state == 3 ? @tr("Downloading version {}… {}%", Updates.detail, Math.round(Updates.progress * 100))
-                    : Updates.state == 4 ? @tr("Version {} is ready: it installs as soon as nothing is running, and gz-clean opens again by itself.", Updates.detail)
-                    : Updates.state == 5 ? @tr("Could not check for updates ({}).", Updates.detail)
+                    : Updates.state == 4 ? @tr("Version {} is ready: it installs as soon as nothing is running, and GZ Clean opens again by itself.", Updates.detail)
+                    : Updates.state == 5 ? @tr("Could not look for the update or download it ({}).", Updates.detail)
                     : Updates.state == 6 ? @tr("Could not install the new version ({}).", Updates.detail)
-                    : @tr("gz-clean looks for new versions when it opens and every 6 hours, and installs them by itself.");
+                    : @tr("GZ Clean looks for new versions when it opens and every 6 hours, and installs them by itself.");
                 SoftButton {
                     text: @tr("Check for updates");
                     icon: Icons.refresh;
@@ -146,7 +150,7 @@ export component SettingsPage inherits Rectangle {
                             alignment: center;
                             spacing: 2px;
                             Text {
-                                text: "gz-clean " + Settings.version;
+                                text: "GZ Clean " + Settings.version;
                                 font-size: 16px;
                                 font-weight: 600;
                                 color: Theme.text;
@@ -161,7 +165,6 @@ export component SettingsPage inherits Rectangle {
                         SoftButton {
                             text: "GitHub";
                             icon: Icons.external;
-                            colorize-icon: true;
                             cross-axis-self-alignment: center;
                             clicked => { Settings.open-url("https://github.com/gz-tools/gz-clean"); }
                         }

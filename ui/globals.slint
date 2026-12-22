@@ -56,7 +56,6 @@ export global Space {
     // Moving something to the Recycle Bin right now.
     in property <bool> trashing;
 
-    callback refresh-drives();
     callback scan-drive(string);
     callback scan-folder();
     callback cancel-scan();
@@ -94,7 +93,12 @@ export global Clean {
     // 0 = not analyzed, 1 = analyzing, 2 = ready, 3 = cleaning
     in property <int> state;
     in property <string> total;
+    // Something is selected / there is something, selected or not.
     in property <bool> can-clean;
+    in property <bool> any-found;
+    // Whether browser caches / old downloads are among what will be cleaned.
+    in property <bool> has-browsers;
+    in property <bool> has-downloads;
     // Row being cleaned right now (-1 = none): the bird walks to it.
     in property <int> current: -1;
     in property <string> message;
@@ -119,6 +123,8 @@ export struct ProgramItem {
     checked: bool,
     quiet: bool,
     store: bool,
+    // Its folder is known and can be shown in Explorer.
+    can-reveal: bool,
     // 0 = waiting, 1 = working, 2 = removed, 3 = still installed, 4 = error
     status: int,
     status-text: string,
@@ -167,7 +173,7 @@ export global Programs {
     callback filter-changed(int);
     callback toggle(int);
     callback clear-selection();
-    callback uninstall(bool);
+    callback uninstall();
     callback continue-without-restore(bool);
     callback reveal(int);
     callback toggle-leftover(int);
@@ -185,6 +191,7 @@ export struct StartupItem {
     command: string,
     source: string,
     enabled: bool,
+    can-reveal: bool,
     icon: image,
     has-icon: bool,
     initial: string,

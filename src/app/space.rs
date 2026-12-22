@@ -46,12 +46,6 @@ pub fn init(app: &AppWindow) {
     refresh_drives(app);
 
     let w = app.as_weak();
-    g.on_refresh_drives(move || {
-        if let Some(app) = w.upgrade() {
-            refresh_drives(&app);
-        }
-    });
-    let w = app.as_weak();
     g.on_scan_drive(move |path| {
         if let Some(app) = w.upgrade() {
             start_scan(&app, PathBuf::from(path.as_str()));
@@ -177,6 +171,13 @@ pub fn init(app: &AppWindow) {
             app.global::<Space>().set_message("".into());
         }
     });
+}
+
+/// Back on the page: free space and plugged-in drives may have changed.
+pub fn entered(app: &AppWindow) {
+    if app.global::<Space>().get_state() == 0 {
+        refresh_drives(app);
+    }
 }
 
 fn refresh_drives(app: &AppWindow) {

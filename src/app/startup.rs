@@ -115,6 +115,7 @@ fn rebuild(app: &AppWindow) {
                     command: e.command.clone().into(),
                     source: source_label(e.source).into(),
                     enabled: e.enabled,
+                    can_reveal: e.exe.is_some(),
                     has_icon: icon.is_some(),
                     icon: icon.unwrap_or_default(),
                     initial: initial(&e.name),
