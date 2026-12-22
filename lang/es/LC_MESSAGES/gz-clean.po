@@ -211,8 +211,23 @@ msgstr "Siempre se conserva al menos una copia de cada archivo."
 msgid "Store"
 msgstr "Store"
 
-msgid "Silent"
-msgstr "Silencioso"
+msgid "Broken"
+msgstr "Roto"
+
+msgid "Uninstall"
+msgstr "Desinstalar"
+
+msgid "More options"
+msgstr "Más opciones"
+
+msgid "Change or repair"
+msgstr "Cambiar o reparar"
+
+msgid "Search online"
+msgstr "Buscar en internet"
+
+msgid "Force removal"
+msgstr "Quitar a la fuerza"
 
 msgid "Safe"
 msgstr "Seguro"
@@ -223,8 +238,8 @@ msgstr "Probable"
 msgid "Check first"
 msgstr "Revisar"
 
-msgid "Search programs"
-msgstr "Buscar programas"
+msgid "Type a program's name"
+msgstr "Escribe el nombre"
 
 msgid "Show"
 msgstr "Mostrar"
@@ -237,6 +252,9 @@ msgstr "Programas de escritorio"
 
 msgid "Store apps"
 msgstr "Apps de la Store"
+
+msgid "Broken programs"
+msgstr "Programas rotos"
 
 msgid "Order"
 msgstr "Orden"
@@ -265,9 +283,6 @@ msgstr "Prueba con otra búsqueda."
 msgid "{} selected · {}"
 msgstr "Selección: {} · {}"
 
-msgid "Uninstall"
-msgstr "Desinstalar"
-
 msgid "If an uninstall window appears, follow its steps. GZ Clean waits for each program before starting the next one."
 msgstr "Si aparece una ventana de desinstalación, sigue sus pasos. GZ Clean espera a que termine cada programa antes de empezar con el siguiente."
 
@@ -283,8 +298,8 @@ msgstr "Listo"
 msgid "Leftovers found"
 msgstr "Restos encontrados"
 
-msgid "Folders go to the Recycle Bin and registry keys are backed up before deletion, so you can undo this. Items marked \"Check first\" might belong to another program."
-msgstr "Las carpetas van a la Papelera y se hace una copia de seguridad de las claves del registro antes de borrarlas, así que puedes deshacerlo. Lo marcado como \"Revisar\" podría ser de otro programa."
+msgid "Folders go to the Recycle Bin and registry keys are backed up before deletion, so you can undo this. Items marked \"Check first\" might belong to another program or hold things of yours, such as saved games."
+msgstr "Las carpetas van a la Papelera y se hace una copia de seguridad de las claves del registro antes de borrarlas, así que puedes deshacerlo. Lo marcado como \"Revisar\" podría ser de otro programa o tener cosas tuyas, como partidas guardadas."
 
 msgid "Select safe ones"
 msgstr "Seleccionar los seguros"
@@ -298,20 +313,41 @@ msgstr "Omitir"
 msgid "Delete selected ({})"
 msgstr "Borrar seleccionados ({})"
 
+msgid "Uninstall {}?"
+msgstr "¿Desinstalar {}?"
+
 msgid "Uninstall 1 program?"
 msgstr "¿Desinstalar 1 programa?"
 
 msgid "Uninstall {} programs?"
 msgstr "¿Desinstalar {} programas?"
 
-msgid "The program will be removed from your computer. Afterwards GZ Clean will look for leftovers."
-msgstr "El programa se quitará del ordenador. Después GZ Clean buscará los restos que deje."
+msgid "Its uninstaller is no longer there, so GZ Clean will look for what is left of it and you choose what to delete."
+msgstr "Su desinstalador ya no está, así que GZ Clean buscará lo que queda de él y tú eliges qué borrar."
 
-msgid "The programs will be removed one after another. Afterwards GZ Clean will look for leftovers."
-msgstr "Los programas se quitarán uno detrás de otro. Después GZ Clean buscará los restos que dejen."
+msgid "The program will be removed from your computer. Windows also deletes the data kept inside the app, such as saved games."
+msgstr "El programa se quitará del ordenador. Windows también borra los datos guardados dentro de la app, como las partidas."
+
+msgid "The program will be removed from your computer."
+msgstr "El programa se quitará del ordenador."
+
+msgid "The programs will be removed from your computer, one after another."
+msgstr "Los programas se quitarán del ordenador, uno detrás de otro."
+
+msgid "Delete also what it leaves behind"
+msgstr "Borrar también todo lo que deje"
+
+msgid "Folders, settings, shortcuts and registry keys. You see the list before anything is deleted."
+msgstr "Carpetas, ajustes, accesos directos y claves del registro. Verás la lista antes de borrar nada."
+
+msgid "Force removal of {}?"
+msgstr "¿Quitar {} a la fuerza?"
 
 msgid "Force removal?"
 msgstr "¿Quitar a la fuerza?"
+
+msgid "GZ Clean does not run its uninstaller: it looks for its folders and registry keys, and for its entry in the list of installed programs, so you can delete them. Try the normal uninstall first."
+msgstr "GZ Clean no usa su desinstalador: busca sus carpetas y claves del registro, y su entrada en la lista de programas instalados, para que puedas borrarlas. Prueba antes la desinstalación normal."
 
 msgid "For programs whose uninstaller failed: GZ Clean looks for their folders and registry keys, and for their entry in the list of installed programs, so you can delete them. Folders go to the Recycle Bin and keys are backed up first. Use it only for programs that are broken or will not go away."
 msgstr "Para programas cuyo desinstalador ha fallado: GZ Clean busca sus carpetas y claves del registro, y su entrada en la lista de programas instalados, para que puedas borrarlas. Las carpetas van a la Papelera y las claves se guardan antes en una copia. Úsalo solo con programas rotos o que no hay manera de quitar."

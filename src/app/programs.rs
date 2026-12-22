@@ -17,9 +17,10 @@ use crate::{fmt, AppWindow, LeftoverItem, ProgramItem, Programs, Settings};
 #[derive(Default)]
 struct State {
     all: Vec<Program>,
-    quiet: Vec<bool>,
     /// Whether its folder can be shown in Explorer.
     located: Vec<bool>,
+    /// Whether its uninstaller is gone.
+    broken: Vec<bool>,
     icons: HashMap<usize, slint::Image>,
     checked: HashSet<String>,
     /// Indices into `all` currently shown, in display order.
@@ -103,7 +104,42 @@ pub fn init(app: &AppWindow) {
     let w = app.as_weak();
     g.on_uninstall(move || {
         if let Some(app) = w.upgrade() {
-            start_uninstall(&app);
+            let keys = with(|s| s.checked.clone());
+            start_uninstall(&app, &keys);
+        }
+    });
+    let w = app.as_weak();
+    g.on_uninstall_one(move |id| {
+        let Some(app) = w.upgrade() else { return };
+        if let Some(p) = program(id) {
+            start_uninstall(&app, &HashSet::from([p.key()]));
+        }
+    });
+    let w = app.as_weak();
+    g.on_force_one(move |id| {
+        let Some(app) = w.upgrade() else { return };
+        if let Some(p) = program(id) {
+            with(|s| {
+                s.leftovers.clear();
+                s.left_checked.clear();
+                s.stuck = vec![p];
+            });
+            force(&app);
+        }
+    });
+    let w = app.as_weak();
+    g.on_modify(move |id| {
+        let Some(app) = w.upgrade() else { return };
+        let Some(p) = program(id) else { return };
+        if let Err(e) = uninstall::modify(&p) {
+            let g = app.global::<Programs>();
+            g.set_message_kind(2);
+            g.set_message(format!("{} {}: {e}", tx("Could not open the installer of", "No se pudo abrir el instalador de"), p.name).into());
+        }
+    });
+    g.on_search_online(|id| {
+        if let Some(p) = program(id) {
+            sys::open_url(&search_url(&p));
         }
     });
     let w = app.as_weak();
@@ -174,6 +210,23 @@ pub fn init(app: &AppWindow) {
     });
 }
 
+fn program(id: i32) -> Option<Program> {
+    with(|s| s.all.get(id as usize).cloned())
+}
+
+/// A web search for the program, for when its name says nothing.
+fn search_url(p: &Program) -> String {
+    let mut url = String::from("https://duckduckgo.com/?q=");
+    for b in format!("{} {}", p.name, p.publisher).trim().bytes() {
+        if b.is_ascii_alphanumeric() {
+            url.push(b as char);
+        } else {
+            url.push_str(&format!("%{b:02X}"));
+        }
+    }
+    url
+}
+
 /// Loads the program list in the background, then icons and missing sizes.
 pub fn load(app: &AppWindow) {
     let g = app.global::<Programs>();
@@ -185,12 +238,12 @@ pub fn load(app: &AppWindow) {
     let w = app.as_weak();
     std::thread::spawn(move || {
         let all = programs::list();
-        let quiet: Vec<bool> = all.iter().map(uninstall::supports_quiet).collect();
         // Store apps live in a folder Windows does not let people open.
         let located: Vec<bool> = all
             .iter()
             .map(|p| p.kind == Kind::Desktop && p.install_location.as_ref().is_some_and(|d| d.is_dir()))
             .collect();
+        let broken: Vec<bool> = all.iter().map(uninstall::is_broken).collect();
         let list = all.clone();
         let _ = w.upgrade_in_event_loop(move |app| {
             if with(|s| s.generation) != generation {
@@ -198,8 +251,8 @@ pub fn load(app: &AppWindow) {
             }
             with(|s| {
                 s.all = all;
-                s.quiet = quiet;
                 s.located = located;
+                s.broken = broken;
                 s.icons.clear();
                 let keys: HashSet<String> = s.all.iter().map(Program::key).collect();
                 s.checked.retain(|k| keys.contains(k));
@@ -299,9 +352,10 @@ fn program_item(s: &State, i: usize) -> ProgramItem {
         initial: initial(&p.name),
         color: name_color(&p.name),
         checked: s.checked.contains(&p.key()),
-        quiet: s.quiet.get(i).copied().unwrap_or(false),
         store: p.kind == Kind::Store,
         can_reveal: s.located.get(i).copied().unwrap_or(false),
+        can_modify: p.modify_command.is_some(),
+        broken: s.broken.get(i).copied().unwrap_or(false),
         status: 0,
         status_text: "".into(),
     }
@@ -310,7 +364,7 @@ fn program_item(s: &State, i: usize) -> ProgramItem {
 /// Applies search, filter and sort, and rebuilds the list model.
 fn rebuild(app: &AppWindow) {
     let g = app.global::<Programs>();
-    let query = g.get_search().to_lowercase();
+    let query = fold(&g.get_search());
     let filter = g.get_filter();
     let sort = g.get_sort();
     let (items, count, shown) = with(|s| {
@@ -320,18 +374,20 @@ fn rebuild(app: &AppWindow) {
                 let kind_ok = match filter {
                     1 => p.kind == Kind::Desktop,
                     2 => p.kind == Kind::Store,
+                    3 => s.broken.get(i).copied().unwrap_or(false),
                     _ => true,
                 };
-                kind_ok
-                    && (query.is_empty()
-                        || p.name.to_lowercase().contains(&query)
-                        || p.publisher.to_lowercase().contains(&query))
+                kind_ok && matches(&query, &p.name, &p.publisher)
             })
             .collect();
         match sort {
             1 => visible.sort_by(|&a, &b| s.all[b].size.cmp(&s.all[a].size)),
             2 => visible.sort_by(|&a, &b| s.all[b].install_date.cmp(&s.all[a].install_date)),
             _ => visible.sort_by_key(|&i| s.all[i].name.to_lowercase()),
+        }
+        // What is being searched for comes before what only mentions it.
+        if !query.trim().is_empty() {
+            visible.sort_by_key(|&i| rank(&query, &s.all[i].name));
         }
         let items: Vec<ProgramItem> = visible.iter().map(|&i| program_item(s, i)).collect();
         let shown = visible.len();
@@ -350,6 +406,43 @@ fn rebuild(app: &AppWindow) {
     };
     g.set_count_label(label.into());
     update_selection(app);
+}
+
+/// Lowercase and without accents, so that "musica" finds "Música".
+fn fold(s: &str) -> String {
+    s.to_lowercase()
+        .chars()
+        .map(|c| match c {
+            'á' | 'à' | 'ä' | 'â' | 'ã' => 'a',
+            'é' | 'è' | 'ë' | 'ê' => 'e',
+            'í' | 'ì' | 'ï' | 'î' => 'i',
+            'ó' | 'ò' | 'ö' | 'ô' | 'õ' => 'o',
+            'ú' | 'ù' | 'ü' | 'û' => 'u',
+            'ñ' => 'n',
+            'ç' => 'c',
+            c => c,
+        })
+        .collect()
+}
+
+/// Every word of the (folded) query is in the name or the publisher.
+fn matches(query: &str, name: &str, publisher: &str) -> bool {
+    let text = format!("{} {}", fold(name), fold(publisher));
+    query.split_whitespace().all(|w| text.contains(w))
+}
+
+/// 0 = that is its name, 1 = starts with it, 2 = one of its words does, 3 = the rest.
+fn rank(query: &str, name: &str) -> u8 {
+    let (query, name) = (query.trim(), fold(name));
+    if name == query {
+        0
+    } else if name.starts_with(query) {
+        1
+    } else if name.split_whitespace().any(|w| w.starts_with(query)) {
+        2
+    } else {
+        3
+    }
 }
 
 fn refresh_icons(app: &AppWindow) {
@@ -388,15 +481,16 @@ fn queue_model(s: &State) -> Vec<ProgramItem> {
         .collect()
 }
 
-fn start_uninstall(app: &AppWindow) {
+fn start_uninstall(app: &AppWindow, keys: &HashSet<String>) {
     let settings = app.global::<Settings>();
     let quiet = settings.get_quiet_uninstall();
     let restore = settings.get_restore_point() && cfg!(windows);
+    let clean_after = app.global::<Programs>().get_clean_after();
     let (queue, items) = with(|s| {
-        s.queue = s.visible.iter().copied().filter(|&i| s.checked.contains(&s.all[i].key())).collect();
+        s.queue = s.visible.iter().copied().filter(|&i| keys.contains(&s.all[i].key())).collect();
         // Include selected programs hidden by the current search.
         for i in 0..s.all.len() {
-            if s.checked.contains(&s.all[i].key()) && !s.queue.contains(&i) {
+            if keys.contains(&s.all[i].key()) && !s.queue.contains(&i) {
                 s.queue.push(i);
             }
         }
@@ -521,13 +615,14 @@ fn start_uninstall(app: &AppWindow) {
             bird::pace(std::time::Instant::now(), bird::PECK);
         }
 
-        // Leftovers of what was actually removed (Store apps clean up after
-        // themselves), and everything of the ones with no uninstaller.
-        let desktop: Vec<&Program> = removed.iter().filter(|p| p.kind == Kind::Desktop).collect();
+        // Leftovers of what was actually removed, if they were asked for, and
+        // everything of the ones with no uninstaller.
+        let searched = clean_after && !removed.is_empty();
+        let cleanable = if clean_after { removed } else { Vec::new() };
         let mut found: Vec<Leftover> = Vec::new();
-        if !desktop.is_empty() || !forced.is_empty() {
+        if !cleanable.is_empty() || !forced.is_empty() {
             ui(Box::new(looking_for_leftovers));
-            for p in desktop {
+            for p in &cleanable {
                 found.extend(leftovers::find(p));
             }
             for p in &forced {
@@ -552,7 +647,7 @@ fn start_uninstall(app: &AppWindow) {
                 g.set_state(2);
                 g.set_progress_title(tx("Finished", "Terminado").into());
                 g.set_progress_detail(
-                    if ok > 0 {
+                    if searched {
                         format!("{summary}. {}", tx("No leftovers found.", "No se encontraron restos."))
                     } else {
                         summary
@@ -743,11 +838,13 @@ fn fewer_leftovers(n: usize) -> String {
 
 fn back_to_list(app: &AppWindow) {
     with(|s| {
+        // What was ticked but not part of this uninstall stays ticked.
+        let done: Vec<String> = s.queue.iter().map(|&i| s.all[i].key()).collect();
+        s.checked.retain(|k| !done.contains(k));
         s.queue.clear();
         s.stuck.clear();
         s.leftovers.clear();
         s.left_checked.clear();
-        s.checked.clear();
     });
     let g = app.global::<Programs>();
     g.set_working(false);
@@ -762,5 +859,27 @@ pub fn relocalize(app: &AppWindow) {
         rebuild(app);
     } else if state == 3 {
         rebuild_leftovers(app);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn search_finds_a_program() {
+        assert!(matches(&fold("Minecraft"), "Minecraft Launcher", "Mojang"));
+        assert!(matches(&fold("musica"), "Reproductor de Música", ""));
+        assert!(matches(&fold("adobe reader"), "Acrobat Reader (64-bit)", "Adobe"));
+        assert!(matches("", "Anything", ""));
+        assert!(!matches("firefox", "Google Chrome", "Google"));
+    }
+
+    #[test]
+    fn best_match_first() {
+        // "x" must bring X, not every name with an x in it.
+        let mut names = ["Firefox", "Media Xtra", "Xbox", "X"];
+        names.sort_by_key(|n| rank("x", n));
+        assert_eq!(names, ["X", "Xbox", "Media Xtra", "Firefox"]);
     }
 }

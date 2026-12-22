@@ -73,6 +73,14 @@ fn read_program(key: &RegKey, reg: RegLocation) -> Option<Program> {
     if uninstall_string.is_none() && quiet_uninstall_string.is_none() && msi_product_code.is_none() {
         return None; // nothing we could run
     }
+    // Some entries give the uninstall command as the one to modify it.
+    let modify_command = if get_dword(key, "NoModify") == Some(1) && get_dword(key, "NoRepair") == Some(1) {
+        None
+    } else if let Some(code) = &msi_product_code {
+        Some(format!("msiexec.exe /I{code}"))
+    } else {
+        get_str(key, "ModifyPath").filter(|m| Some(m) != uninstall_string.as_ref() && !m.to_ascii_lowercase().contains("/x"))
+    };
     let size = get_dword(key, "EstimatedSize").map(|kb| kb as u64 * 1024).unwrap_or(0);
     let install_date = get_str(key, "InstallDate")
         .filter(|d| d.len() == 8 && d.bytes().all(|b| b.is_ascii_digit()))
@@ -97,6 +105,7 @@ fn read_program(key: &RegKey, reg: RegLocation) -> Option<Program> {
         kind: Kind::Desktop,
         uninstall_string,
         quiet_uninstall_string,
+        modify_command,
         install_location,
         icon,
         msi_product_code,

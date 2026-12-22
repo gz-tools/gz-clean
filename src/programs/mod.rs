@@ -40,6 +40,8 @@ pub struct Program {
     pub kind: Kind,
     pub uninstall_string: Option<String>,
     pub quiet_uninstall_string: Option<String>,
+    /// Opens the installer to change or repair the program.
+    pub modify_command: Option<String>,
     pub install_location: Option<PathBuf>,
     pub icon: Option<(PathBuf, i32)>,
     /// Windows Installer product code (`{GUID}`) for MSI-based programs.
@@ -136,6 +138,7 @@ fn demo() -> Vec<Program> {
         kind: if store { Kind::Store } else { Kind::Desktop },
         uninstall_string: (!store).then(|| format!("\"C:\\Program Files\\{name}\\uninstall.exe\"")),
         quiet_uninstall_string: None,
+        modify_command: None,
         install_location: None,
         icon: None,
         msi_product_code: None,

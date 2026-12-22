@@ -324,6 +324,66 @@ export component Loader inherits Rectangle {
 }
 
 /// Drop-down list. The options open below it.
+/// One line of a `MenuButton`.
+export struct MenuEntry {
+    text: string,
+    icon: image,
+    enabled: bool,
+}
+
+/// "..." button that opens a menu with the less common actions of a row.
+export component MenuButton inherits IconButton {
+    in property <[MenuEntry]> entries;
+    callback chosen(int);
+    icon: Icons.ellipsis;
+    clicked => { menu.show(); }
+    menu := PopupWindow {
+        x: root.width - self.width;
+        y: root.height + 4px;
+        width: 220px;
+        height: root.entries.length * 36px + 10px;
+        Rectangle {
+            background: Theme.card;
+            border-radius: Theme.radius-small;
+            border-width: 1px;
+            border-color: Theme.stroke;
+            for entry[i] in root.entries: Rectangle {
+                x: 5px;
+                y: 5px + i * 36px;
+                width: parent.width - 10px;
+                height: 36px;
+                border-radius: 7px;
+                opacity: entry.enabled ? 1 : 0.4;
+                background: entry-touch.has-hover && entry.enabled ? Theme.subtle : transparent;
+                accessible-role: button;
+                accessible-label: entry.text;
+                accessible-enabled: entry.enabled;
+                Icon {
+                    x: 10px;
+                    source: entry.icon;
+                    width: 16px;
+                    height: 16px;
+                    tint: Theme.text2;
+                }
+                Text {
+                    x: 36px;
+                    width: parent.width - 44px;
+                    text: entry.text;
+                    font-size: 14px;
+                    color: Theme.text;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+                entry-touch := TouchArea {
+                    enabled: entry.enabled;
+                    mouse-cursor: pointer;
+                    clicked => { root.chosen(i); }
+                }
+            }
+        }
+    }
+}
+
 export component Select inherits Rectangle {
     in property <[string]> model;
     in property <int> current-index;
@@ -492,67 +552,6 @@ export component InfoBar inherits Rectangle {
     }
 }
 
-/// Centered dialog over a dimmed page. Show it with `if`. Esc cancels it.
-export component Dialog inherits Rectangle {
-    in property <string> title;
-    in property <string> message;
-    in property <string> confirm-text;
-    in property <string> cancel-text;
-    in property <bool> danger;
-    callback confirmed;
-    callback cancelled;
-    background: Theme.scrim;
-    init => { keys.focus(); }
-    // Swallow clicks on the dimmed area.
-    TouchArea { }
-    keys := FocusScope {
-        key-pressed(e) => {
-            if e.text == Key.Escape {
-                root.cancelled();
-                return accept;
-            }
-            return reject;
-        }
-        Card {
-            width: min(460px, parent.width - 48px);
-            height: body.preferred-height;
-            drop-shadow-blur: 24px;
-            drop-shadow-color: #00000050;
-            body := VerticalLayout {
-                padding: 24px;
-                spacing: 14px;
-                Text {
-                    text: root.title;
-                    font-size: 20px;
-                    font-weight: 600;
-                    color: Theme.text;
-                    wrap: word-wrap;
-                }
-                Text {
-                    text: root.message;
-                    font-size: 14px;
-                    color: Theme.text2;
-                    wrap: word-wrap;
-                }
-                HorizontalLayout {
-                    padding-top: 10px;
-                    spacing: 8px;
-                    alignment: end;
-                    if root.cancel-text != "": SoftButton {
-                        text: root.cancel-text;
-                        clicked => { root.cancelled(); }
-                    }
-                    PrimaryButton {
-                        text: root.confirm-text;
-                        danger: root.danger;
-                        clicked => { root.confirmed(); }
-                    }
-                }
-            }
-        }
-    }
-}
-
 export component EmptyState inherits VerticalLayout {
     in property <image> icon;
     in property <string> title;
@@ -584,6 +583,7 @@ export component EmptyState inherits VerticalLayout {
 
 /// Rounded search field with an icon.
 export component SearchBox inherits Rectangle {
+    public function focus-text() { input.focus(); }
     in-out property <string> text <=> input.text;
     in property <string> placeholder;
     callback edited(string);
@@ -744,6 +744,108 @@ export component Toggle inherits Rectangle {
         function flip() {
             if root.enabled {
                 root.toggled(!root.checked);
+            }
+        }
+    }
+}
+
+/// Centered dialog over a dimmed page. Show it with `if`. Esc cancels it.
+export component Dialog inherits Rectangle {
+    in property <string> title;
+    in property <string> message;
+    in property <string> confirm-text;
+    in property <string> cancel-text;
+    in property <bool> danger;
+    // A choice inside the dialog, when there is an `option`.
+    in property <string> option;
+    in property <string> option-detail;
+    in property <bool> option-checked;
+    callback option-toggled;
+    callback confirmed;
+    callback cancelled;
+    background: Theme.scrim;
+    init => { keys.focus(); }
+    // Swallow clicks on the dimmed area.
+    TouchArea { }
+    keys := FocusScope {
+        key-pressed(e) => {
+            if e.text == Key.Escape {
+                root.cancelled();
+                return accept;
+            }
+            return reject;
+        }
+        Card {
+            width: min(460px, parent.width - 48px);
+            height: body.preferred-height;
+            drop-shadow-blur: 24px;
+            drop-shadow-color: #00000050;
+            body := VerticalLayout {
+                padding: 24px;
+                spacing: 14px;
+                Text {
+                    text: root.title;
+                    font-size: 20px;
+                    font-weight: 600;
+                    color: Theme.text;
+                    wrap: word-wrap;
+                }
+                Text {
+                    text: root.message;
+                    font-size: 14px;
+                    color: Theme.text2;
+                    wrap: word-wrap;
+                }
+                if root.option != "": Rectangle {
+                    border-radius: Theme.radius-small;
+                    background: option-touch.has-hover ? Theme.subtle-hover : Theme.subtle;
+                    option-touch := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { root.option-toggled(); }
+                    }
+                    HorizontalLayout {
+                        padding: 12px;
+                        spacing: 12px;
+                        Tick {
+                            checked: root.option-checked;
+                            label: root.option;
+                            width: 24px;
+                            cross-axis-self-alignment: center;
+                            toggled => { root.option-toggled(); }
+                        }
+                        VerticalLayout {
+                            spacing: 3px;
+                            horizontal-stretch: 1;
+                            Text {
+                                text: root.option;
+                                font-size: 14px;
+                                font-weight: 600;
+                                color: Theme.text;
+                                wrap: word-wrap;
+                            }
+                            Text {
+                                text: root.option-detail;
+                                font-size: 12px;
+                                color: Theme.text2;
+                                wrap: word-wrap;
+                            }
+                        }
+                    }
+                }
+                HorizontalLayout {
+                    padding-top: 10px;
+                    spacing: 8px;
+                    alignment: end;
+                    if root.cancel-text != "": SoftButton {
+                        text: root.cancel-text;
+                        clicked => { root.cancelled(); }
+                    }
+                    PrimaryButton {
+                        text: root.confirm-text;
+                        danger: root.danger;
+                        clicked => { root.confirmed(); }
+                    }
+                }
             }
         }
     }

@@ -121,10 +121,13 @@ export struct ProgramItem {
     initial: string,
     color: color,
     checked: bool,
-    quiet: bool,
     store: bool,
     // Its folder is known and can be shown in Explorer.
     can-reveal: bool,
+    // Its own installer can change or repair it.
+    can-modify: bool,
+    // Its uninstaller is no longer there: only what is left can be removed.
+    broken: bool,
     // 0 = waiting, 1 = working, 2 = removed, 3 = still installed, 4 = error
     status: int,
     status-text: string,
@@ -173,7 +176,14 @@ export global Programs {
     callback filter-changed(int);
     callback toggle(int);
     callback clear-selection();
+    // Whether to look for what the programs leave behind, once uninstalled.
+    in-out property <bool> clean-after: true;
     callback uninstall();
+    // From the button and the menu of a row: only that program, whatever is ticked.
+    callback uninstall-one(int);
+    callback force-one(int);
+    callback modify(int);
+    callback search-online(int);
     callback continue-without-restore(bool);
     callback reveal(int);
     callback toggle-leftover(int);
