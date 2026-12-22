@@ -1,4 +1,4 @@
-// Reusable building blocks in the style of Windows 11.
+// Reusable building blocks, all in the flock's colours.
 
 import { Theme, Icons } from "theme.slint";
 
@@ -22,17 +22,19 @@ export component PrimaryButton inherits Rectangle {
     in property <image> icon;
     in property <bool> enabled: true;
     in property <bool> soft;
+    // For actions that delete or uninstall something.
+    in property <bool> danger;
     callback clicked;
-    property <color> fill: root.soft ? Theme.soft : Theme.dark ? Theme.lilac : Theme.ink;
+    property <color> fill: root.soft ? Theme.soft : root.danger ? Theme.danger : Theme.dark ? Theme.lilac : Theme.ink;
     property <color> ink: !root.enabled ? Theme.text3 : root.soft ? Theme.text : Theme.dark ? Theme.ink : #ffffff;
     min-height: 36px;
     min-width: 80px;
     horizontal-stretch: 0;
     vertical-stretch: 0;
-    border-radius: 10px;
+    border-radius: Theme.radius-small;
     background: !root.enabled ? Theme.neutral-bg
-        : touch.pressed ? (root.soft ? Theme.soft-hover.darker(6%) : Theme.dark ? Theme.lilac.darker(14%) : #3a2d63)
-        : touch.has-hover ? (root.soft ? Theme.soft-hover : Theme.dark ? Theme.lilac.darker(7%) : #2e2350)
+        : touch.pressed ? (root.soft ? Theme.soft-hover.darker(6%) : root.danger ? Theme.danger.darker(14%) : Theme.dark ? Theme.lilac.darker(14%) : #3a2d63)
+        : touch.has-hover ? (root.soft ? Theme.soft-hover : root.danger ? Theme.danger.darker(7%) : Theme.dark ? Theme.lilac.darker(7%) : #2e2350)
         : root.fill;
     animate background { duration: 140ms; easing: ease; }
     border-width: focus.has-focus ? 2px : 0;
@@ -81,9 +83,7 @@ export component PrimaryButton inherits Rectangle {
 }
 
 /// Any other button, like the quiet ones of the flock: soft lilac, no border.
-/// Same API as the std Button the pages used.
 export component SoftButton inherits PrimaryButton {
-    in property <bool> colorize-icon;
     soft: true;
 }
 
@@ -112,11 +112,14 @@ export component NavItem inherits Rectangle {
     in property <bool> selected;
     callback clicked;
     height: 42px;
-    border-radius: 10px;
+    border-radius: Theme.radius-small;
+    border-width: focus.has-focus ? 2px : 0;
+    border-color: Theme.ink;
     background: root.selected ? Theme.window : touch.pressed ? Theme.side-pressed : touch.has-hover ? Theme.side-hover : transparent;
     animate background { duration: 140ms; easing: ease; }
     accessible-role: tab;
     accessible-label: root.label;
+    accessible-item-selected: root.selected;
     accessible-action-default => { root.clicked(); }
 
     HorizontalLayout {
@@ -140,9 +143,48 @@ export component NavItem inherits Rectangle {
         }
     }
 
+    focus := FocusScope {
+        focus-on-click: false;
+        key-pressed(e) => {
+            if e.text == Key.Return || e.text == " " {
+                root.clicked();
+                return accept;
+            }
+            return reject;
+        }
+    }
     touch := TouchArea {
         mouse-cursor: pointer;
         clicked => { root.clicked(); }
+    }
+}
+
+/// The tooltip on screen, if any. The window draws it on top of everything,
+/// so neither the next row nor the edge of a list can cut it.
+export global Tip {
+    in-out property <string> text;
+    // Middle of the button's bottom edge, in window coordinates.
+    in-out property <length> x;
+    in-out property <length> y;
+}
+
+export component TipLayer inherits Rectangle {
+    if Tip.text != "": Rectangle {
+        x: clamp(Tip.x - root.absolute-position.x - self.width / 2, 8px, root.width - self.width - 8px);
+        y: Tip.y - root.absolute-position.y + 4px + self.height > root.height ? Tip.y - root.absolute-position.y - 32px - 4px - self.height : Tip.y - root.absolute-position.y + 4px;
+        width: tip.preferred-width + 16px;
+        height: 26px;
+        border-radius: 8px;
+        background: Theme.card;
+        border-width: 1px;
+        border-color: Theme.stroke;
+        drop-shadow-blur: 6px;
+        drop-shadow-color: #00000030;
+        tip := Text {
+            text: Tip.text;
+            font-size: 12px;
+            color: Theme.text;
+        }
     }
 }
 
@@ -155,12 +197,15 @@ export component IconButton inherits Rectangle {
     callback clicked;
     width: 32px;
     height: 32px;
-    border-radius: 6px;
+    border-radius: Theme.radius-small;
     background: !root.enabled ? transparent : touch.pressed ? Theme.subtle-hover : touch.has-hover ? Theme.subtle : transparent;
+    border-width: focus.has-focus ? 2px : 0;
+    border-color: Theme.accent;
     opacity: root.enabled ? 1 : 0.4;
     accessible-role: button;
     accessible-label: root.tooltip;
-    accessible-action-default => { root.clicked(); }
+    accessible-enabled: root.enabled;
+    accessible-action-default => { if root.enabled { root.clicked(); } }
 
     Icon {
         source: root.icon;
@@ -169,28 +214,33 @@ export component IconButton inherits Rectangle {
         tint: root.tint;
     }
 
+    focus := FocusScope {
+        enabled: root.enabled;
+        focus-on-click: false;
+        key-pressed(e) => {
+            if e.text == Key.Return || e.text == " " {
+                root.clicked();
+                return accept;
+            }
+            return reject;
+        }
+    }
     touch := TouchArea {
         enabled: root.enabled;
         mouse-cursor: pointer;
-        clicked => { root.clicked(); }
-    }
-
-    if touch.has-hover && root.tooltip != "": Rectangle {
-        y: parent.height + 4px;
-        x: (parent.width - self.width) / 2;
-        width: tip.preferred-width + 16px;
-        height: 26px;
-        z: 100;
-        border-radius: 4px;
-        background: Theme.card;
-        border-width: 1px;
-        border-color: Theme.stroke;
-        drop-shadow-blur: 6px;
-        drop-shadow-color: #00000030;
-        tip := Text {
-            text: root.tooltip;
-            font-size: 12px;
-            color: Theme.text;
+        changed has-hover => {
+            if self.has-hover {
+                Tip.x = root.absolute-position.x + root.width / 2;
+                Tip.y = root.absolute-position.y + root.height;
+                Tip.text = root.tooltip;
+            } else if Tip.text == root.tooltip {
+                Tip.text = "";
+            }
+        }
+        clicked => {
+            // The button may disappear with the click.
+            Tip.text = "";
+            root.clicked();
         }
     }
 }
@@ -227,6 +277,156 @@ export component UsageBar inherits Rectangle {
     }
 }
 
+/// Progress of a job, or a segment that comes and goes while its length is unknown.
+export component ProgressBar inherits Rectangle {
+    in property <float> progress;
+    in property <bool> indeterminate;
+    property <float> phase: root.indeterminate ? mod(animation-tick() / 1ms, 1400) / 1400 : 0;
+    height: 6px;
+    border-radius: self.height / 2;
+    background: Theme.soft;
+    clip: true;
+    accessible-role: progress-indicator;
+    accessible-value: root.indeterminate ? "" : root.progress;
+    if root.indeterminate: Rectangle {
+        x: (1.3 * root.phase - 0.3) * root.width;
+        width: root.width * 0.3;
+        border-radius: root.border-radius;
+        background: Theme.accent;
+    }
+    if !root.indeterminate: Rectangle {
+        x: 0;
+        width: root.width * clamp(root.progress, 0, 1);
+        border-radius: root.border-radius;
+        background: Theme.accent;
+        animate width { duration: 250ms; easing: ease-out; }
+    }
+}
+
+/// Something is working and nobody knows how long it takes.
+export component Loader inherits Rectangle {
+    width: 40px;
+    height: self.width;
+    accessible-role: progress-indicator;
+    arc := Path {
+        width: root.width;
+        height: root.height;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        commands: "M12 2.5a9.5 9.5 0 1 1 -9.5 9.5";
+        stroke: Theme.accent;
+        stroke-width: max(2px, root.width / 11);
+        stroke-line-cap: round;
+        fill: transparent;
+        transform-origin: { x: self.width / 2, y: self.height / 2 };
+        transform-rotation: mod(animation-tick() / 1ms, 1000) * 0.36deg;
+    }
+}
+
+/// Drop-down list. The options open below it.
+export component Select inherits Rectangle {
+    in property <[string]> model;
+    in property <int> current-index;
+    in property <bool> enabled: true;
+    in property <string> label;
+    // Where the field is on a card instead of on the page.
+    in property <bool> on-card;
+    callback selected(int);
+    height: 36px;
+    border-radius: Theme.radius-small;
+    background: root.on-card ? (touch.has-hover && root.enabled ? Theme.soft-hover : Theme.soft) : touch.has-hover && root.enabled ? Theme.card-hover : Theme.card;
+    border-width: focus.has-focus ? 2px : 0;
+    border-color: Theme.accent;
+    opacity: root.enabled ? 1 : 0.5;
+    accessible-role: combobox;
+    accessible-label: root.label;
+    accessible-value: root.model[root.current-index];
+    accessible-enabled: root.enabled;
+    accessible-action-default => { if root.enabled { popup.show(); } }
+
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 10px;
+        spacing: 8px;
+        Text {
+            text: root.model[root.current-index];
+            font-size: 14px;
+            color: Theme.text;
+            vertical-alignment: center;
+            overflow: elide;
+            horizontal-stretch: 1;
+        }
+        Icon {
+            source: Icons.chevron-right;
+            width: 16px;
+            height: 16px;
+            tint: Theme.text2;
+            cross-axis-self-alignment: center;
+            transform-rotation: 90deg;
+        }
+    }
+    focus := FocusScope {
+        enabled: root.enabled;
+        focus-on-click: false;
+        key-pressed(e) => {
+            if e.text == Key.Return || e.text == " " {
+                popup.show();
+                return accept;
+            }
+            if e.text == Key.DownArrow && root.current-index < root.model.length - 1 {
+                root.selected(root.current-index + 1);
+                return accept;
+            }
+            if e.text == Key.UpArrow && root.current-index > 0 {
+                root.selected(root.current-index - 1);
+                return accept;
+            }
+            return reject;
+        }
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => { popup.show(); }
+    }
+    popup := PopupWindow {
+        x: 0;
+        y: root.height + 4px;
+        width: root.width;
+        height: root.model.length * 34px + 10px;
+        Rectangle {
+            background: Theme.card;
+            border-radius: Theme.radius-small;
+            border-width: 1px;
+            border-color: Theme.stroke;
+            for option[i] in root.model: Rectangle {
+                x: 5px;
+                y: 5px + i * 34px;
+                width: parent.width - 10px;
+                height: 34px;
+                border-radius: 7px;
+                background: i == root.current-index ? Theme.soft : option-touch.has-hover ? Theme.subtle : transparent;
+                accessible-role: list-item;
+                accessible-label: option;
+                accessible-item-selected: i == root.current-index;
+                Text {
+                    x: 8px;
+                    width: parent.width - 16px;
+                    text: option;
+                    font-size: 14px;
+                    color: Theme.text;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+                option-touch := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { root.selected(i); }
+                }
+            }
+        }
+    }
+}
+
 /// Program or startup-entry avatar: the real icon when there is one,
 /// otherwise the first letter on a colored circle.
 export component Avatar inherits Rectangle {
@@ -260,9 +460,7 @@ export component InfoBar inherits Rectangle {
     in property <bool> closable: true;
     callback closed;
     background: kind == 1 ? Theme.success-bg : kind == 2 ? Theme.warning-bg : kind == 3 ? Theme.danger-bg : Theme.info-bg;
-    border-radius: 6px;
-    border-width: 1px;
-    border-color: Theme.stroke;
+    border-radius: Theme.radius-small;
     min-height: 44px;
     HorizontalLayout {
         padding-left: 14px;
@@ -287,13 +485,14 @@ export component InfoBar inherits Rectangle {
         }
         if root.closable: IconButton {
             icon: Icons.close;
+            tooltip: @tr("Close");
             cross-axis-self-alignment: center;
             clicked => { root.closed(); }
         }
     }
 }
 
-/// Centered dialog over a dimmed page. Show it with `if`.
+/// Centered dialog over a dimmed page. Show it with `if`. Esc cancels it.
 export component Dialog inherits Rectangle {
     in property <string> title;
     in property <string> message;
@@ -303,40 +502,51 @@ export component Dialog inherits Rectangle {
     callback confirmed;
     callback cancelled;
     background: Theme.scrim;
+    init => { keys.focus(); }
     // Swallow clicks on the dimmed area.
     TouchArea { }
-    Card {
-        width: min(460px, parent.width - 48px);
-        height: body.preferred-height;
-        drop-shadow-blur: 24px;
-        drop-shadow-color: #00000050;
-        body := VerticalLayout {
-            padding: 24px;
-            spacing: 14px;
-            Text {
-                text: root.title;
-                font-size: 20px;
-                font-weight: 600;
-                color: Theme.text;
-                wrap: word-wrap;
+    keys := FocusScope {
+        key-pressed(e) => {
+            if e.text == Key.Escape {
+                root.cancelled();
+                return accept;
             }
-            Text {
-                text: root.message;
-                font-size: 14px;
-                color: Theme.text2;
-                wrap: word-wrap;
-            }
-            HorizontalLayout {
-                padding-top: 10px;
-                spacing: 8px;
-                alignment: end;
-                if root.cancel-text != "": SoftButton {
-                    text: root.cancel-text;
-                    clicked => { root.cancelled(); }
+            return reject;
+        }
+        Card {
+            width: min(460px, parent.width - 48px);
+            height: body.preferred-height;
+            drop-shadow-blur: 24px;
+            drop-shadow-color: #00000050;
+            body := VerticalLayout {
+                padding: 24px;
+                spacing: 14px;
+                Text {
+                    text: root.title;
+                    font-size: 20px;
+                    font-weight: 600;
+                    color: Theme.text;
+                    wrap: word-wrap;
                 }
-                PrimaryButton {
-                    text: root.confirm-text;
-                    clicked => { root.confirmed(); }
+                Text {
+                    text: root.message;
+                    font-size: 14px;
+                    color: Theme.text2;
+                    wrap: word-wrap;
+                }
+                HorizontalLayout {
+                    padding-top: 10px;
+                    spacing: 8px;
+                    alignment: end;
+                    if root.cancel-text != "": SoftButton {
+                        text: root.cancel-text;
+                        clicked => { root.cancelled(); }
+                    }
+                    PrimaryButton {
+                        text: root.confirm-text;
+                        danger: root.danger;
+                        clicked => { root.confirmed(); }
+                    }
                 }
             }
         }
@@ -363,7 +573,7 @@ export component EmptyState inherits VerticalLayout {
         color: Theme.text;
         horizontal-alignment: center;
     }
-    Text {
+    if root.text != "": Text {
         text: root.text;
         font-size: 13px;
         color: Theme.text2;
@@ -377,14 +587,14 @@ export component SearchBox inherits Rectangle {
     in-out property <string> text <=> input.text;
     in property <string> placeholder;
     callback edited(string);
-    height: 34px;
-    border-radius: 6px;
+    height: 36px;
+    border-radius: Theme.radius-small;
     background: Theme.card;
-    border-width: 1px;
-    border-color: input.has-focus ? Theme.accent : Theme.stroke;
+    border-width: input.has-focus ? 2px : 0;
+    border-color: Theme.accent;
     HorizontalLayout {
-        padding-left: 10px;
-        padding-right: 10px;
+        padding-left: 12px;
+        padding-right: 12px;
         spacing: 8px;
         Icon {
             source: Icons.search;
@@ -402,6 +612,7 @@ export component SearchBox inherits Rectangle {
                 font-size: 13px;
                 color: Theme.text;
                 single-line: true;
+                accessible-label: root.placeholder;
                 edited => { root.edited(self.text); }
             }
             if input.text == "": Text {
@@ -411,6 +622,8 @@ export component SearchBox inherits Rectangle {
                 color: Theme.text3;
                 vertical-alignment: center;
                 height: 100%;
+                width: 100%;
+                overflow: elide;
             }
         }
     }
@@ -419,14 +632,18 @@ export component SearchBox inherits Rectangle {
 
 /// Checkbox in the flock's colours (the std one follows the Windows accent):
 /// ink box with a white tick, lilac with an ink tick in dark mode.
+/// It only shows `checked`: whoever handles `toggled` changes the data. If it
+/// changed itself, it would stop following the data from then on.
 export component Tick inherits Rectangle {
-    in-out property <bool> checked;
+    in property <bool> checked;
     in property <bool> enabled: true;
+    in property <string> label;
     callback toggled;
     property <color> on: Theme.dark ? Theme.lilac : Theme.ink;
     width: 24px;
     height: 24px;
     accessible-role: checkbox;
+    accessible-label: root.label;
     accessible-checkable: true;
     accessible-checked: root.checked;
     accessible-enabled: root.enabled;
@@ -474,18 +691,19 @@ export component Tick inherits Rectangle {
         clicked => { self.flip(); }
         function flip() {
             if root.enabled {
-                root.checked = !root.checked;
                 root.toggled();
             }
         }
     }
 }
 
-/// On/off switch in the flock's colours.
+/// On/off switch in the flock's colours. Like `Tick`, it only shows `checked`;
+/// `toggled` says the state the user wants.
 export component Toggle inherits Rectangle {
-    in-out property <bool> checked;
+    in property <bool> checked;
     in property <bool> enabled: true;
-    callback toggled;
+    in property <string> label;
+    callback toggled(bool);
     width: 44px;
     height: 24px;
     border-radius: 12px;
@@ -495,6 +713,7 @@ export component Toggle inherits Rectangle {
     opacity: root.enabled ? 1 : 0.45;
     animate background { duration: 140ms; easing: ease; }
     accessible-role: switch;
+    accessible-label: root.label;
     accessible-checkable: true;
     accessible-checked: root.checked;
     accessible-enabled: root.enabled;
@@ -524,8 +743,7 @@ export component Toggle inherits Rectangle {
         clicked => { self.flip(); }
         function flip() {
             if root.enabled {
-                root.checked = !root.checked;
-                root.toggled();
+                root.toggled(!root.checked);
             }
         }
     }

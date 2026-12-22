@@ -94,10 +94,15 @@ fn rebuild(app: &AppWindow) {
 
 fn update_total(app: &AppWindow) {
     let total: u64 = with(|s| s.sizes.iter().zip(&s.checked).filter(|(_, c)| **c).map(|(s, _)| s.unwrap_or(0)).sum());
+    let chosen = |id: Id| {
+        with(|s| ALL.iter().enumerate().any(|(i, other)| *other == id && s.checked[i] && s.sizes[i].unwrap_or(0) > 0))
+    };
     let g = app.global::<Clean>();
     g.set_total(fmt::size(total).into());
     g.set_can_clean(total > 0);
     g.set_any_found(with(|s| s.sizes.iter().flatten().any(|&n| n > 0)));
+    g.set_has_browsers(chosen(Id::BrowserCache));
+    g.set_has_downloads(chosen(Id::OldDownloads));
 }
 
 pub fn analyze(app: &AppWindow) {

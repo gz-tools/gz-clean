@@ -1,15 +1,15 @@
 // "Duplicates" page: identical files you can remove.
 
-import { ComboBox, ListView, ProgressIndicator } from "std-widgets.slint";
+import { ListView } from "std-widgets.slint";
 import { Theme, Icons } from "../theme.slint";
-import { Card, Icon, PageHeader, InfoBar, Dialog, EmptyState, IconButton, PrimaryButton, SoftButton, Tick } from "../components.slint";
+import { Card, Icon, InfoBar, Dialog, EmptyState, IconButton, PrimaryButton, ProgressBar, Select, SoftButton, Tick } from "../components.slint";
 import { Dupes, DupeRow } from "../globals.slint";
 
 component Row inherits Rectangle {
     in property <DupeRow> data;
     in property <int> index;
     height: root.data.header ? 44px : 48px;
-    border-radius: 6px;
+    border-radius: Theme.radius-small;
     background: !root.data.header && touch.has-hover ? Theme.subtle : transparent;
     touch := TouchArea {
         enabled: !root.data.header;
@@ -48,6 +48,7 @@ component Row inherits Rectangle {
         spacing: 12px;
         Tick {
             checked: root.data.checked;
+            label: root.data.title;
             width: 24px;
             cross-axis-self-alignment: center;
             toggled => { Dupes.toggle(root.index); }
@@ -117,13 +118,15 @@ export component DupesPage inherits Rectangle {
                     cross-axis-self-alignment: center;
                     clicked => { Dupes.choose-folder(); }
                 }
-                ComboBox {
+                Select {
+                    label: @tr("Size");
+                    on-card: true;
                     width: 150px;
                     cross-axis-self-alignment: center;
                     enabled: Dupes.state != 1 && Dupes.state != 3;
                     model: [@tr("Over 100 KB"), @tr("Over 1 MB"), @tr("Over 10 MB"), @tr("Over 100 MB")];
                     current-index: Dupes.min-size-index;
-                    selected => { Dupes.min-size-index = self.current-index; }
+                    selected(i) => { Dupes.min-size-index = i; }
                 }
                 if Dupes.state != 1: PrimaryButton {
                     text: @tr("Search");
@@ -146,40 +149,33 @@ export component DupesPage inherits Rectangle {
             closed => { Dupes.dismiss-message(); }
         }
 
-        if Dupes.state == 1: VerticalLayout {
-            spacing: 8px;
-            ProgressIndicator {
-                progress: Dupes.progress;
-                indeterminate: Dupes.indeterminate;
-            }
-            Text {
-                text: Dupes.progress-text;
-                font-size: 12px;
-                color: Theme.text2;
-            }
-        }
-
-        if Dupes.state == 2 && Dupes.rows.length > 0: HorizontalLayout {
-            spacing: 8px;
+        // In two lines: the three buttons and the summary do not fit in one.
+        if Dupes.state >= 2 && Dupes.rows.length > 0: VerticalLayout {
+            spacing: 10px;
             Text {
                 text: Dupes.summary;
                 font-size: 14px;
                 font-weight: 600;
                 color: Theme.text;
-                vertical-alignment: center;
-                horizontal-stretch: 1;
             }
-            SoftButton {
-                text: @tr("Keep oldest");
-                clicked => { Dupes.auto-select(0); }
-            }
-            SoftButton {
-                text: @tr("Keep newest");
-                clicked => { Dupes.auto-select(1); }
-            }
-            SoftButton {
-                text: @tr("Select none");
-                clicked => { Dupes.auto-select(2); }
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: start;
+                SoftButton {
+                    text: @tr("Keep oldest");
+                    enabled: Dupes.state == 2;
+                    clicked => { Dupes.auto-select(0); }
+                }
+                SoftButton {
+                    text: @tr("Keep newest");
+                    enabled: Dupes.state == 2;
+                    clicked => { Dupes.auto-select(1); }
+                }
+                SoftButton {
+                    text: @tr("Select none");
+                    enabled: Dupes.state == 2;
+                    clicked => { Dupes.auto-select(2); }
+                }
             }
         }
 
@@ -190,15 +186,34 @@ export component DupesPage inherits Rectangle {
                 title: @tr("Look for duplicate files");
                 text: @tr("Choose a folder and press Search.");
             }
+            if Dupes.state == 1: VerticalLayout {
+                alignment: center;
+                spacing: 14px;
+                ProgressBar {
+                    width: min(420px, root.width - 128px);
+                    cross-axis-self-alignment: center;
+                    progress: Dupes.progress;
+                    indeterminate: Dupes.indeterminate;
+                }
+                Text {
+                    text: Dupes.progress-text;
+                    font-size: 13px;
+                    color: Theme.text2;
+                    horizontal-alignment: center;
+                }
+            }
             if Dupes.state == 2 && Dupes.rows.length == 0: EmptyState {
                 icon: Icons.circle-check;
                 title: @tr("No duplicates found");
-                text: @tr("Every file in this folder is unique.");
+                text: @tr("No two files over the chosen size are the same in this folder.");
             }
-            if Dupes.state >= 2 && Dupes.rows.length > 0: ListView {
-                for row[i] in Dupes.rows: Row {
-                    data: row;
-                    index: i;
+            if Dupes.state >= 2 && Dupes.rows.length > 0: VerticalLayout {
+                padding: 6px;
+                ListView {
+                    for row[i] in Dupes.rows: Row {
+                        data: row;
+                        index: i;
+                    }
                 }
             }
         }
@@ -233,6 +248,7 @@ export component DupesPage inherits Rectangle {
         message: Dupes.selected-summary + ". " + @tr("At least one copy of every file is always kept.");
         confirm-text: @tr("Move to Recycle Bin");
         cancel-text: @tr("Cancel");
+        danger: true;
         confirmed => {
             root.confirm = false;
             Dupes.delete-selected();

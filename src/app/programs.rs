@@ -18,6 +18,8 @@ use crate::{fmt, AppWindow, LeftoverItem, ProgramItem, Programs, Settings};
 struct State {
     all: Vec<Program>,
     quiet: Vec<bool>,
+    /// Whether its folder can be shown in Explorer.
+    located: Vec<bool>,
     icons: HashMap<usize, slint::Image>,
     checked: HashSet<String>,
     /// Indices into `all` currently shown, in display order.
@@ -87,6 +89,11 @@ pub fn init(app: &AppWindow) {
         }
         update_selection(&app);
     });
+    g.on_reveal(|id| {
+        if let Some(dir) = with(|s| s.all.get(id as usize).and_then(|p| p.install_location.clone())) {
+            sys::reveal(&dir);
+        }
+    });
     let w = app.as_weak();
     g.on_clear_selection(move || {
         let Some(app) = w.upgrade() else { return };
@@ -94,7 +101,7 @@ pub fn init(app: &AppWindow) {
         rebuild(&app);
     });
     let w = app.as_weak();
-    g.on_uninstall(move |_| {
+    g.on_uninstall(move || {
         if let Some(app) = w.upgrade() {
             start_uninstall(&app);
         }
@@ -179,6 +186,11 @@ pub fn load(app: &AppWindow) {
     std::thread::spawn(move || {
         let all = programs::list();
         let quiet: Vec<bool> = all.iter().map(uninstall::supports_quiet).collect();
+        // Store apps live in a folder Windows does not let people open.
+        let located: Vec<bool> = all
+            .iter()
+            .map(|p| p.kind == Kind::Desktop && p.install_location.as_ref().is_some_and(|d| d.is_dir()))
+            .collect();
         let list = all.clone();
         let _ = w.upgrade_in_event_loop(move |app| {
             if with(|s| s.generation) != generation {
@@ -187,6 +199,7 @@ pub fn load(app: &AppWindow) {
             with(|s| {
                 s.all = all;
                 s.quiet = quiet;
+                s.located = located;
                 s.icons.clear();
                 let keys: HashSet<String> = s.all.iter().map(Program::key).collect();
                 s.checked.retain(|k| keys.contains(k));
@@ -288,6 +301,7 @@ fn program_item(s: &State, i: usize) -> ProgramItem {
         checked: s.checked.contains(&p.key()),
         quiet: s.quiet.get(i).copied().unwrap_or(false),
         store: p.kind == Kind::Store,
+        can_reveal: s.located.get(i).copied().unwrap_or(false),
         status: 0,
         status_text: "".into(),
     }

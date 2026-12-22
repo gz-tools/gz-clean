@@ -1,16 +1,16 @@
 // "Programs" page: batch uninstaller with leftover cleanup.
 
-import { ComboBox, ListView, Spinner, ProgressIndicator } from "std-widgets.slint";
+import { ListView } from "std-widgets.slint";
 import { Theme, Icons } from "../theme.slint";
-import { Card, Icon, PageHeader, InfoBar, Dialog, Badge, Avatar, SearchBox, EmptyState, IconButton, PrimaryButton, SoftButton, Tick, Toggle } from "../components.slint";
+import { Card, Icon, PageHeader, InfoBar, Dialog, Badge, Avatar, SearchBox, EmptyState, IconButton, Loader, PrimaryButton, ProgressBar, Select, SoftButton, Tick } from "../components.slint";
 import { Bird } from "../bird.slint";
-import { Programs, ProgramItem, LeftoverItem } from "../globals.slint";
+import { Programs, ProgramItem, LeftoverItem, Settings } from "../globals.slint";
 
 component ProgramRow inherits Rectangle {
     in property <ProgramItem> item;
     callback toggled;
     height: 60px;
-    border-radius: 6px;
+    border-radius: Theme.radius-small;
     background: root.item.checked ? Theme.subtle-hover : touch.has-hover ? Theme.subtle : transparent;
     touch := TouchArea {
         clicked => { root.toggled(); }
@@ -21,6 +21,7 @@ component ProgramRow inherits Rectangle {
         spacing: 14px;
         Tick {
             checked: root.item.checked;
+            label: root.item.name;
             width: 24px;
             cross-axis-self-alignment: center;
             toggled => { root.toggled(); }
@@ -57,7 +58,8 @@ component ProgramRow inherits Rectangle {
             text: @tr("Store");
             cross-axis-self-alignment: center;
         }
-        if root.item.quiet: Badge {
+        // Store apps never show a wizard; the rest do when the setting is off.
+        if root.item.quiet && (root.item.store || Settings.quiet-uninstall): Badge {
             text: @tr("Silent");
             fg: Theme.success;
             bg: Theme.success-bg;
@@ -77,7 +79,14 @@ component ProgramRow inherits Rectangle {
             color: Theme.text2;
             vertical-alignment: center;
             horizontal-alignment: right;
-            width: 86px;
+            width: 76px;
+        }
+        IconButton {
+            icon: Icons.folder-open;
+            tooltip: @tr("Show in Explorer");
+            enabled: root.item.can-reveal;
+            cross-axis-self-alignment: center;
+            clicked => { Programs.reveal(root.item.id); }
         }
     }
 }
@@ -117,12 +126,11 @@ component QueueRow inherits Rectangle {
             Text {
                 text: root.item.status-text;
                 font-size: 12px;
-                color: root.item.status == 4 || root.item.status == 3 ? Theme.danger : Theme.text2;
+                color: root.item.status == 4 ? Theme.danger : root.item.status == 3 ? Theme.warning : Theme.text2;
                 overflow: elide;
             }
         }
-        if root.item.status == 1: Spinner {
-            indeterminate: true;
+        if root.item.status == 1: Loader {
             width: 22px;
             height: 22px;
             cross-axis-self-alignment: center;
@@ -154,7 +162,7 @@ component LeftoverRow inherits Rectangle {
     in property <LeftoverItem> item;
     callback toggled;
     height: 54px;
-    border-radius: 6px;
+    border-radius: Theme.radius-small;
     background: touch.has-hover ? Theme.subtle : transparent;
     touch := TouchArea {
         clicked => { root.toggled(); }
@@ -165,6 +173,7 @@ component LeftoverRow inherits Rectangle {
         spacing: 12px;
         Tick {
             checked: root.item.checked;
+            label: root.item.path;
             width: 24px;
             cross-axis-self-alignment: center;
             toggled => { root.toggled(); }
@@ -196,8 +205,8 @@ component LeftoverRow inherits Rectangle {
         Badge {
             cross-axis-self-alignment: center;
             text: root.item.confidence == 0 ? @tr("Safe") : root.item.confidence == 1 ? @tr("Probable") : @tr("Check first");
-            fg: root.item.confidence == 0 ? Theme.success : root.item.confidence == 1 ? Theme.warning : Theme.text2;
-            bg: root.item.confidence == 0 ? Theme.success-bg : root.item.confidence == 1 ? Theme.warning-bg : Theme.neutral-bg;
+            fg: root.item.confidence == 0 ? Theme.success : root.item.confidence == 1 ? Theme.text2 : Theme.warning;
+            bg: root.item.confidence == 0 ? Theme.success-bg : root.item.confidence == 1 ? Theme.neutral-bg : Theme.warning-bg;
         }
         Text {
             text: root.item.size;
@@ -213,6 +222,7 @@ component LeftoverRow inherits Rectangle {
 export component ProgramsPage inherits Rectangle {
     property <bool> confirm;
     property <bool> force-confirm;
+    property <bool> delete-confirm;
 
     // ---- list ------------------------------------------------------------------
     if Programs.state == 0 || Programs.state == 1: VerticalLayout {
@@ -236,22 +246,24 @@ export component ProgramsPage inherits Rectangle {
                     Programs.search-changed(t);
                 }
             }
-            ComboBox {
-                width: 210px;
+            Select {
+                label: @tr("Show");
+                width: clamp(root.width * 0.22, 176px, 210px);
                 model: [@tr("All programs"), @tr("Desktop programs"), @tr("Store apps")];
                 current-index: Programs.filter;
-                selected => {
-                    Programs.filter = self.current-index;
-                    Programs.filter-changed(self.current-index);
+                selected(i) => {
+                    Programs.filter = i;
+                    Programs.filter-changed(i);
                 }
             }
-            ComboBox {
-                width: 210px;
+            Select {
+                label: @tr("Order");
+                width: clamp(root.width * 0.22, 176px, 210px);
                 model: [@tr("Sort by name"), @tr("Sort by size"), @tr("Sort by date")];
                 current-index: Programs.sort;
-                selected => {
-                    Programs.sort = self.current-index;
-                    Programs.sort-changed(self.current-index);
+                selected(i) => {
+                    Programs.sort = i;
+                    Programs.sort-changed(i);
                 }
             }
             IconButton {
@@ -268,8 +280,7 @@ export component ProgramsPage inherits Rectangle {
             if Programs.state == 0: VerticalLayout {
                 alignment: center;
                 spacing: 12px;
-                Spinner {
-                    indeterminate: true;
+                Loader {
                     width: 40px;
                     height: 40px;
                     cross-axis-self-alignment: center;
@@ -285,17 +296,19 @@ export component ProgramsPage inherits Rectangle {
                 title: @tr("No programs found");
                 text: Programs.search != "" ? @tr("Try another search.") : "";
             }
-            if Programs.state == 1: ListView {
-                for item in Programs.items: ProgramRow {
-                    item: item;
-                    toggled => { Programs.toggle(item.id); }
+            if Programs.state == 1: VerticalLayout {
+                padding: 6px;
+                ListView {
+                    for item in Programs.items: ProgramRow {
+                        item: item;
+                        toggled => { Programs.toggle(item.id); }
+                    }
                 }
             }
         }
 
         if Programs.selected-count > 0: Card {
             height: 64px;
-            background: Theme.card;
             HorizontalLayout {
                 padding-left: 20px;
                 padding-right: 16px;
@@ -309,7 +322,7 @@ export component ProgramsPage inherits Rectangle {
                     horizontal-stretch: 1;
                 }
                 SoftButton {
-                    text: @tr("Clear");
+                    text: @tr("Select none");
                     cross-axis-self-alignment: center;
                     clicked => { Programs.clear-selection(); }
                 }
@@ -332,20 +345,23 @@ export component ProgramsPage inherits Rectangle {
             title: Programs.progress-title;
             subtitle: Programs.progress-detail;
         }
-        ProgressIndicator {
+        ProgressBar {
             progress: Programs.progress;
             indeterminate: Programs.state == 4;
         }
         if Programs.state == 2 && Programs.working && !Programs.ask-no-restore: InfoBar {
             kind: 0;
             closable: false;
-            text: @tr("If an uninstall window appears, follow its steps. gz-clean waits for each program before starting the next one.");
+            text: @tr("If an uninstall window appears, follow its steps. GZ Clean waits for each program before starting the next one.");
         }
         Card {
             vertical-stretch: 1;
-            ListView {
-                for item in Programs.queue: QueueRow {
-                    item: item;
+            VerticalLayout {
+                padding: 6px;
+                ListView {
+                    for item in Programs.queue: QueueRow {
+                        item: item;
+                    }
                 }
             }
         }
@@ -395,10 +411,13 @@ export component ProgramsPage inherits Rectangle {
         }
         Card {
             vertical-stretch: 1;
-            ListView {
-                for item in Programs.leftovers: LeftoverRow {
-                    item: item;
-                    toggled => { Programs.toggle-leftover(item.id); }
+            VerticalLayout {
+                padding: 6px;
+                ListView {
+                    for item in Programs.leftovers: LeftoverRow {
+                        item: item;
+                        toggled => { Programs.toggle-leftover(item.id); }
+                    }
                 }
             }
         }
@@ -420,35 +439,47 @@ export component ProgramsPage inherits Rectangle {
                 text: @tr("Delete selected ({})", Programs.leftovers-selected);
                 icon: Icons.trash;
                 enabled: Programs.leftovers-selected > 0 && !Programs.working;
-                clicked => { Programs.delete-leftovers(); }
+                clicked => { root.delete-confirm = true; }
             }
         }
     }
 
     if root.confirm: Dialog {
         title: Programs.selected-count == 1 ? @tr("Uninstall 1 program?") : @tr("Uninstall {} programs?", Programs.selected-count);
-        message: Programs.selected-count == 1 ? @tr("The program will be removed from your computer. Afterwards gz-clean will look for leftovers.") : @tr("The programs will be removed one after another. Afterwards gz-clean will look for leftovers.");
+        message: Programs.selected-count == 1 ? @tr("The program will be removed from your computer. Afterwards GZ Clean will look for leftovers.") : @tr("The programs will be removed one after another. Afterwards GZ Clean will look for leftovers.");
         confirm-text: @tr("Uninstall");
         cancel-text: @tr("Cancel");
         danger: true;
         confirmed => {
             root.confirm = false;
-            Programs.uninstall(true);
+            Programs.uninstall();
         }
         cancelled => { root.confirm = false; }
     }
 
     if root.force-confirm: Dialog {
         title: @tr("Force removal?");
-        message: @tr("For programs whose uninstaller failed: gz-clean looks for their folders and registry keys, and for their entry in the list of installed programs, so you can delete them. Folders go to the Recycle Bin and keys are backed up first. Use it only for programs that are broken or will not go away.");
+        message: @tr("For programs whose uninstaller failed: GZ Clean looks for their folders and registry keys, and for their entry in the list of installed programs, so you can delete them. Folders go to the Recycle Bin and keys are backed up first. Use it only for programs that are broken or will not go away.");
         confirm-text: @tr("Look for remains");
         cancel-text: @tr("Cancel");
-        danger: true;
         confirmed => {
             root.force-confirm = false;
             Programs.force();
         }
         cancelled => { root.force-confirm = false; }
+    }
+
+    if root.delete-confirm: Dialog {
+        title: @tr("Delete the selected leftovers?");
+        message: @tr("Selected: {}", Programs.leftovers-selected) + ". " + @tr("Folders go to the Recycle Bin and registry keys are backed up first.");
+        confirm-text: @tr("Delete");
+        cancel-text: @tr("Cancel");
+        danger: true;
+        confirmed => {
+            root.delete-confirm = false;
+            Programs.delete-leftovers();
+        }
+        cancelled => { root.delete-confirm = false; }
     }
 
     if Programs.ask-no-restore: Dialog {
