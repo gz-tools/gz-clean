@@ -22,6 +22,10 @@ jobs:
         shell: bash
         run: echo "version=$(grep -m1 '^version' Cargo.toml | cut -d '"' -f2)" >> "$GITHUB_OUTPUT"
 
+      - name: The tag is the version of the app
+        shell: bash
+        run: test "$GITHUB_REF_NAME" = "v${{ steps.version.outputs.version }}"
+
       - name: Build
         run: cargo build --release
 
@@ -44,12 +48,25 @@ jobs:
       - name: Checksums
         shell: pwsh
         run: |
-          Get-ChildItem dist | ForEach-Object {
+          # List the files first: Out-File creates SHA256SUMS.txt before the
+          # pipeline would get to it, and it cannot hash itself.
+          $files = Get-ChildItem dist -File
+          $lines = $files | ForEach-Object {
             "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower())  $($_.Name)"
-          } | Out-File -Encoding ascii dist\SHA256SUMS.txt
+          }
+          $lines | Out-File -Encoding ascii dist\SHA256SUMS.txt
+
+      - name: Release notes
+        shell: bash
+        run: |
+          # The section of this version in CHANGELOG.md, without its heading.
+          awk -v v="${{ steps.version.outputs.version }}" \
+            '{sub(/\r$/, "")} /^## /{on = ($2 == v); next} on' CHANGELOG.md > notes.md
+          test -s notes.md
 
       - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
+          name: GZ Clean ${{ steps.version.outputs.version }}
+          body_path: notes.md
           files: dist/*
-          generate_release_notes: true
