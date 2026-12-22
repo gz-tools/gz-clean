@@ -4,84 +4,84 @@
 
 # GZ Clean
 
-**See what fills your PC. Clean it. Uninstall for good.**
+**Mira qué llena tu PC. Límpialo. Desinstala de verdad.**
 
-[**Download for Windows**](https://github.com/gz-tools/gz-clean/releases/latest)
+[**Descargar para Windows**](https://github.com/gz-tools/gz-clean/releases/latest)
 
-Free · No ads · Windows 10 and 11 · [Español](README.es.md)
+Gratis · Sin anuncios · Windows 10 y 11 · [English](README.en.md)
 
 <br>
 
-<img src="docs/en/space.png" width="820" alt="GZ Clean showing what takes up space on a drive, as coloured rings">
+<img src="docs/es/space.png" width="820" alt="GZ Clean mostrando en anillos de colores lo que ocupa un disco">
 
 </div>
 
 <br>
 
-## Uninstall, and leave nothing behind
+## Desinstala sin dejar rastro
 
-Type the name, press **Uninstall**. GZ Clean then finds the folders, settings, shortcuts and registry keys the program left, and shows you the list before deleting anything.
+Escribe el nombre y pulsa **Desinstalar**. GZ Clean busca después las carpetas, los ajustes, los accesos directos y las claves del registro que haya dejado el programa, y te enseña la lista antes de borrar nada.
 
-<div align="center"><img src="docs/en/uninstall.png" width="720" alt="Uninstalling a program, with the option to delete also what it leaves behind"></div>
-
-<br>
-
-## Free up space in two clicks
-
-Temporary files, browser caches, old Windows updates. Your passwords and personal folders are not touched.
-
-<div align="center"><img src="docs/en/clean.png" width="720" alt="The list of things that can be cleaned, with their sizes"></div>
+<div align="center"><img src="docs/es/uninstall.png" width="720" alt="Desinstalando un programa, con la opción de borrar también todo lo que deje"></div>
 
 <br>
 
-## And also
+## Libera espacio en dos clics
 
-- **Startup.** Choose what opens with Windows.
-- **Duplicates.** Find identical files and keep one.
-- **Light and dark**, in English and Spanish.
+Archivos temporales, caché de los navegadores, actualizaciones antiguas de Windows. Tus contraseñas y carpetas personales no se tocan.
 
-## Download
+<div align="center"><img src="docs/es/clean.png" width="720" alt="La lista de lo que se puede limpiar, con su tamaño"></div>
+
+<br>
+
+## Y además
+
+- **Inicio.** Elige qué se abre con Windows.
+- **Duplicados.** Encuentra archivos idénticos y quédate con uno.
+- **Claro y oscuro**, en español y en inglés.
+
+## Descarga
 
 | | |
 | --- | --- |
-| **[Installer](https://github.com/gz-tools/gz-clean/releases/latest)** (`.msi`) | The usual choice. Adds GZ Clean to the Start menu. |
-| **[Portable](https://github.com/gz-tools/gz-clean/releases/latest)** (`.exe`) | One file, nothing to install. |
+| **[Instalador](https://github.com/gz-tools/gz-clean/releases/latest)** (`.msi`) | Lo habitual. Añade GZ Clean al menú Inicio. |
+| **[Portable](https://github.com/gz-tools/gz-clean/releases/latest)** (`.exe`) | Un solo archivo, sin instalar nada. |
 
-For Windows 10 or 11, 64-bit. It updates itself.
+Para Windows 10 u 11 de 64 bits. Se actualiza solo.
 
-## Questions
+## Preguntas
 
 <details>
-<summary><b>Windows says it "protected your PC". Is it safe?</b></summary><br>
+<summary><b>Windows dice que «protegió su PC». ¿Es seguro?</b></summary><br>
 
-Windows shows that notice for new apps without a paid signature. Press **More info** and then **Run anyway**. The code is all here, and each release includes the checksums of its files.
+Windows muestra ese aviso con las apps nuevas que no tienen una firma de pago. Pulsa **Más información** y luego **Ejecutar de todas formas**. Todo el código está aquí, y cada versión incluye las sumas de comprobación de sus archivos.
 </details>
 
 <details>
-<summary><b>Can I undo what I delete?</b></summary><br>
+<summary><b>¿Puedo recuperar lo que borro?</b></summary><br>
 
-- What you delete from Space, Duplicates, old downloads and program leftovers goes to the **Recycle Bin**.
-- Registry keys are saved first in `%APPDATA%\gz-clean\registry-backups`.
-- Before uninstalling, it can create a Windows restore point.
-- The rest of Clean up (caches and temporary files) is deleted for good.
+- Lo que borras desde Espacio y Duplicados, las descargas antiguas y los restos de programas van a la **Papelera**.
+- Las claves del registro se guardan antes en `%APPDATA%\gz-clean\registry-backups`.
+- Antes de desinstalar puede crear un punto de restauración de Windows.
+- El resto de Limpieza (cachés y archivos temporales) se borra definitivamente.
 </details>
 
 <details>
-<summary><b>Why does it ask for administrator rights?</b></summary><br>
+<summary><b>¿Por qué pide permisos de administrador?</b></summary><br>
 
-To scan a whole drive in seconds, and to uninstall programs and clean Windows' own temporary files.
+Para analizar un disco entero en segundos, y para desinstalar programas y limpiar los temporales de Windows.
 </details>
 
 <details>
-<summary><b>Does it collect anything about me?</b></summary><br>
+<summary><b>¿Recoge datos sobre mí?</b></summary><br>
 
-No. It only connects to GitHub, to look for new versions. "Search online", in the menu of a program, opens your browser with its name.
+No. Solo se conecta a GitHub, para buscar versiones nuevas. «Buscar en internet», en el menú de un programa, abre tu navegador con su nombre.
 </details>
 
 <br>
 
 <div align="center">
 
-[What's new](CHANGELOG.md) · [Report a problem](https://github.com/gz-tools/gz-clean/issues) · [Build it yourself](CONTRIBUTING.md) · [MIT license](LICENSE)
+[Novedades](CHANGELOG.md) · [Avisar de un problema](https://github.com/gz-tools/gz-clean/issues) · [Compílalo tú](CONTRIBUTING.md) · [Licencia MIT](LICENSE)
 
 </div>
