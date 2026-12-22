@@ -36,7 +36,7 @@ jobs:
 
       - name: Build installer
         run: >
-          wix build installer/gz-clean.wxs -ext WixToolset.UI.wixext -arch x64
+          wix build installer/gz-clean.wxs -ext WixToolset.UI.wixext -arch x64 -pdbtype none
           -d Version=${{ steps.version.outputs.version }}
           -d ExePath=target\release\gz-clean.exe
           -o dist\gz-clean-${{ steps.version.outputs.version }}-x64.msi
