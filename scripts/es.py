@@ -13,6 +13,26 @@ ES = {
     "Startup": "Inicio",
     "Duplicates": "Duplicados",
     "Settings": "Ajustes",
+    "Type a program's name": "Escribe el nombre",
+    "Broken": "Roto",
+    "Broken programs": "Programas rotos",
+    "More options": "Más opciones",
+    "Change or repair": "Cambiar o reparar",
+    "Search online": "Buscar en internet",
+    "Force removal": "Quitar a la fuerza",
+    "Uninstall {}?": "¿Desinstalar {}?",
+    "The program will be removed from your computer.": "El programa se quitará del ordenador.",
+    "The program will be removed from your computer. Windows also deletes the data kept inside the app, such as saved games.":
+        "El programa se quitará del ordenador. Windows también borra los datos guardados dentro de la app, como las partidas.",
+    "The programs will be removed from your computer, one after another.": "Los programas se quitarán del ordenador, uno detrás de otro.",
+    "Its uninstaller is no longer there, so GZ Clean will look for what is left of it and you choose what to delete.":
+        "Su desinstalador ya no está, así que GZ Clean buscará lo que queda de él y tú eliges qué borrar.",
+    "Delete also what it leaves behind": "Borrar también todo lo que deje",
+    "Folders, settings, shortcuts and registry keys. You see the list before anything is deleted.":
+        "Carpetas, ajustes, accesos directos y claves del registro. Verás la lista antes de borrar nada.",
+    "Force removal of {}?": "¿Quitar {} a la fuerza?",
+    "GZ Clean does not run its uninstaller: it looks for its folders and registry keys, and for its entry in the list of installed programs, so you can delete them. Try the normal uninstall first.":
+        "GZ Clean no usa su desinstalador: busca sus carpetas y claves del registro, y su entrada en la lista de programas instalados, para que puedas borrarlas. Prueba antes la desinstalación normal.",
     "Free up space safely. Your passwords and personal folders are not touched; old downloads, only if you tick them.":
         "Libera espacio de forma segura. Tus contraseñas y carpetas personales no se tocan; las descargas antiguas, solo si las marcas.",
     "Analyze to see how much space you can free.": "Analiza para ver cuánto espacio puedes liberar.",
@@ -58,8 +78,7 @@ ES = {
     "Probable": "Probable",
     "Check first": "Revisar",
     "Refresh": "Actualizar",
-    "Search programs": "Buscar programas",
-    "All programs": "Todos los programas",
+        "All programs": "Todos los programas",
     "Desktop programs": "Programas de escritorio",
     "Store apps": "Apps de la Store",
     "Sort by name": "Ordenar por nombre",
@@ -74,8 +93,8 @@ ES = {
         "Si aparece una ventana de desinstalación, sigue sus pasos. GZ Clean espera a que termine cada programa antes de empezar con el siguiente.",
     "Done": "Listo",
     "Leftovers found": "Restos encontrados",
-    "Folders go to the Recycle Bin and registry keys are backed up before deletion, so you can undo this. Items marked \\\"Check first\\\" might belong to another program.":
-        "Las carpetas van a la Papelera y se hace una copia de seguridad de las claves del registro antes de borrarlas, así que puedes deshacerlo. Lo marcado como \\\"Revisar\\\" podría ser de otro programa.",
+    "Folders go to the Recycle Bin and registry keys are backed up before deletion, so you can undo this. Items marked \\\"Check first\\\" might belong to another program or hold things of yours, such as saved games.":
+        "Las carpetas van a la Papelera y se hace una copia de seguridad de las claves del registro antes de borrarlas, así que puedes deshacerlo. Lo marcado como \\\"Revisar\\\" podría ser de otro programa o tener cosas tuyas, como partidas guardadas.",
     "Select safe ones": "Seleccionar los seguros",
     "Select all": "Seleccionar todo",
     "Skip": "Omitir",

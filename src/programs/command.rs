@@ -161,17 +161,6 @@ pub fn plan(
     None
 }
 
-/// Whether a silent uninstall is possible without running anything.
-pub fn can_be_quiet(
-    uninstall: Option<&str>,
-    quiet_uninstall: Option<&str>,
-    msi_code: Option<&str>,
-    exists: &dyn Fn(&Path) -> bool,
-    read_head: &dyn Fn(&Path) -> Option<Vec<u8>>,
-) -> bool {
-    plan(uninstall, quiet_uninstall, msi_code, true, exists, read_head).is_some_and(|p| p.silent)
-}
-
 fn has_flag(args: &str, flag: &str) -> bool {
     args.split_whitespace().any(|a| a.eq_ignore_ascii_case(flag))
 }
@@ -240,7 +229,6 @@ mod tests {
         assert_eq!(p.args, "--quiet");
         let p = plan(Some("\"C:\\Z\\remove.exe\""), None, None, true, &no_file, &no_head).unwrap();
         assert!(!p.silent);
-        assert!(!can_be_quiet(Some("\"C:\\Z\\remove.exe\""), None, None, &no_file, &no_head));
-        assert!(can_be_quiet(None, None, Some(code), &no_file, &no_head));
+        assert!(plan(None, None, Some(code), true, &no_file, &no_head).unwrap().silent);
     }
 }

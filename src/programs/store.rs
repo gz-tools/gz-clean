@@ -55,6 +55,7 @@ fn read(pkg: &Package) -> Option<Program> {
         kind: Kind::Store,
         uninstall_string: None,
         quiet_uninstall_string: None,
+        modify_command: None,
         install_location: location,
         icon: None,
         msi_product_code: None,
