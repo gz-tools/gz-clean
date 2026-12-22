@@ -342,7 +342,7 @@ fn delete_selected(app: &AppWindow) {
             rebuild(&app);
             let g = app.global::<Dupes>();
             g.set_state(2);
-            bird::swallow(&app, bird::DUPES, result.is_ok().then(|| bird::ate(&fmt::size(freed))));
+            bird::swallow(&app, bird::DUPES, result.is_ok().then(|| bird::ate(&fmt::size(freed))), true);
             match result {
                 Ok(()) => {
                     g.set_message_kind(1);

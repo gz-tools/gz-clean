@@ -12,7 +12,7 @@ use std::time::{Duration, Instant};
 use slint::{ComponentHandle, Timer, TimerMode};
 
 use crate::i18n::tx;
-use crate::{AppWindow, Bird, Voice};
+use crate::{AppWindow, Bird, Nav, Voice};
 
 /// Pages, as in `Nav.page`.
 pub const SPACE: i32 = 0;
@@ -21,15 +21,15 @@ pub const PROGRAMS: i32 = 2;
 pub const STARTUP: i32 = 3;
 pub const DUPES: i32 = 4;
 
-/// Time the bird needs to hop to the next leftover, and to peck it.
-pub const HOP: Duration = Duration::from_millis(520);
+/// Time the bird needs to fly to the next leftover and land, and to peck it.
+pub const HOP: Duration = Duration::from_millis(760);
 pub const PECK: Duration = Duration::from_millis(380);
 
 const NAP_AFTER: Duration = Duration::from_secs(60);
 const QUIP_FOR: Duration = Duration::from_secs(8);
 const NERVES_FOR: Duration = Duration::from_millis(1400);
 const CHEW_EVERY: Duration = Duration::from_millis(620);
-const FULL_CROP: f32 = 1.6;
+const FULL_CROP: f32 = 1.75;
 
 static CALM: AtomicBool = AtomicBool::new(false);
 
@@ -217,9 +217,13 @@ pub fn chew(app: &AppWindow) {
     with(|s| s.chew_timer.start(TimerMode::Repeated, CHEW_EVERY, bite));
 }
 
-/// Stops chewing: the gulp (crop back to size), then a cheer, or nerves.
-pub fn swallow(app: &AppWindow, page: i32, ok: Option<String>) {
+/// Stops chewing: the gulp (crop back to size), then a cheer, or nerves. A
+/// `big` job ends with the finale instead of the cheer.
+pub fn swallow(app: &AppWindow, page: i32, ok: Option<String>, big: bool) {
     with(|s| s.chew_timer.stop());
+    if let Some(text) = ok.as_ref().filter(|_| big && can_finish(app, page)) {
+        return finale(app, page, text);
+    }
     app.global::<Bird>().set_crop(1.0);
     match ok {
         Some(text) if calm() => cheer(app, page, text),
@@ -252,6 +256,7 @@ pub fn forage(app: &AppWindow, page: i32) {
     let b = app.global::<Bird>();
     b.set_crop(1.0);
     b.set_morsel("".into());
+    b.set_target_x(-1.0);
     b.set_forage_page(page);
     b.set_foraging(!calm());
 }
@@ -265,22 +270,37 @@ pub fn bite(app: &AppWindow, count: usize, morsel: &str) {
     b.set_crop((b.get_crop() + step).min(FULL_CROP));
 }
 
-/// Done: gulp, turn round and hop home (the forager does the walk). With a
-/// `text` it says it and jumps for joy; `None`, when there is nothing to
-/// celebrate, keeps the page's voice.
+/// Done: with a `text`, the finale (or a jump for joy, if the user is looking
+/// at another page); `None`, when there is nothing to celebrate, just flies
+/// home and keeps the page's voice.
 pub fn come_home(app: &AppWindow, page: i32, text: Option<String>) {
     let b = app.global::<Bird>();
-    b.set_crop(1.0);
-    let was_out = b.get_foraging();
-    let proud = text.is_some();
-    b.set_proud(proud);
+    match text {
+        Some(text) if can_finish(app, page) => finale(app, page, &text),
+        Some(text) => {
+            b.set_crop(1.0);
+            cheer(app, page, text);
+        }
+        None => b.set_crop(1.0),
+    }
     b.set_foraging(false);
-    if let Some(text) = text {
-        quip(app, page, text);
-    }
-    if proud && !was_out {
-        b.set_cheers(b.get_cheers() + 1);
-    }
+}
+
+// ---- the finale -------------------------------------------------------------
+
+/// Only when it can be seen: animations on, and the user still on that page.
+fn can_finish(app: &AppWindow, page: i32) -> bool {
+    !calm() && app.global::<Nav>().get_page() == page
+}
+
+/// The bird takes over the window with the crop full, gulps and says `text`
+/// (`ui/stage.slint` times it and ends it). The perch repeats it afterwards.
+fn finale(app: &AppWindow, page: i32, text: &str) {
+    quip(app, page, text);
+    let b = app.global::<Bird>();
+    b.set_crop(FULL_CROP);
+    b.set_finale_text(text.into());
+    b.set_finale(true);
 }
 
 /// Sleeps on a worker thread so the bird can keep up: it never makes the

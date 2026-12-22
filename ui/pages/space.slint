@@ -2,8 +2,9 @@
 
 import { ListView } from "std-widgets.slint";
 import { Theme, Icons } from "../theme.slint";
-import { Card, Icon, Badge, UsageBar, InfoBar, Dialog, IconButton, EmptyState, Loader, PrimaryButton, SoftButton } from "../components.slint";
+import { Card, Icon, Badge, UsageBar, InfoBar, Dialog, IconButton, EmptyState, PrimaryButton, SoftButton } from "../components.slint";
 import { Space, DriveItem } from "../globals.slint";
+import { Platter } from "../bird.slint";
 
 component DriveCard inherits Card {
     in property <DriveItem> drive;
@@ -305,11 +306,7 @@ export component SpacePage inherits Rectangle {
     if Space.state == 1: VerticalLayout {
         alignment: center;
         spacing: 18px;
-        Loader {
-            width: 56px;
-            height: 56px;
-            cross-axis-self-alignment: center;
-        }
+        Platter { cross-axis-self-alignment: center; }
         Text {
             text: @tr("Analyzing {}", Space.scan-target);
             font-size: 20px;

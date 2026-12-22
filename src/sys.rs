@@ -185,15 +185,16 @@ pub fn is_admin() -> bool {
     }
 }
 
-/// Fixed and removable drives with their usage.
-pub fn drives() -> Vec<Drive> {
+#[cfg(windows)]
+const DRIVE_REMOVABLE: u32 = 2;
+
+/// Root paths of the fixed and removable drives, in order, without asking the
+/// drives themselves: some may be empty or not answer.
+pub fn drive_roots() -> Vec<String> {
     #[cfg(windows)]
     {
         use windows::core::PCWSTR;
-        use windows::Win32::Storage::FileSystem::{
-            GetDiskFreeSpaceExW, GetDriveTypeW, GetLogicalDrives, GetVolumeInformationW,
-        };
-        const DRIVE_REMOVABLE: u32 = 2;
+        use windows::Win32::Storage::FileSystem::{GetDriveTypeW, GetLogicalDrives};
         const DRIVE_FIXED: u32 = 3;
         let mask = unsafe { GetLogicalDrives() };
         let mut out = Vec::new();
@@ -207,38 +208,52 @@ pub fn drives() -> Vec<Drive> {
             if kind != DRIVE_FIXED && kind != DRIVE_REMOVABLE {
                 continue;
             }
-            let (mut free, mut total) = (0u64, 0u64);
-            if unsafe { GetDiskFreeSpaceExW(PCWSTR(w.as_ptr()), None, Some(&mut total), Some(&mut free)) }.is_err() {
-                continue; // empty card reader, locked BitLocker volume...
-            }
-            let mut label = [0u16; 261];
-            let mut fs = [0u16; 261];
-            let _ = unsafe {
-                GetVolumeInformationW(PCWSTR(w.as_ptr()), Some(&mut label), None, None, None, Some(&mut fs))
-            };
-            let s = |b: &[u16]| String::from_utf16_lossy(&b[..b.iter().position(|&c| c == 0).unwrap_or(b.len())]);
-            out.push(Drive {
-                root,
-                label: s(&label),
-                filesystem: s(&fs),
-                total,
-                free,
-                removable: kind == DRIVE_REMOVABLE,
-            });
+            out.push(root);
         }
         out
     }
     #[cfg(not(windows))]
     {
         let home = dirs::home_dir().unwrap_or_else(|| PathBuf::from("/"));
-        vec![Drive {
-            root: home.to_string_lossy().into_owned(),
+        vec![home.to_string_lossy().into_owned()]
+    }
+}
+
+/// Name and usage of a drive, or `None` if there is nothing in it (empty card
+/// reader, locked BitLocker volume...). An empty reader can take 10 seconds to
+/// say so: never call this on the UI thread.
+pub fn drive(root: &str) -> Option<Drive> {
+    #[cfg(windows)]
+    {
+        use windows::core::PCWSTR;
+        use windows::Win32::Storage::FileSystem::{GetDiskFreeSpaceExW, GetDriveTypeW, GetVolumeInformationW};
+        let w = wide(root);
+        let (mut free, mut total) = (0u64, 0u64);
+        unsafe { GetDiskFreeSpaceExW(PCWSTR(w.as_ptr()), None, Some(&mut total), Some(&mut free)) }.ok()?;
+        let mut label = [0u16; 261];
+        let mut fs = [0u16; 261];
+        let _ =
+            unsafe { GetVolumeInformationW(PCWSTR(w.as_ptr()), Some(&mut label), None, None, None, Some(&mut fs)) };
+        let s = |b: &[u16]| String::from_utf16_lossy(&b[..b.iter().position(|&c| c == 0).unwrap_or(b.len())]);
+        Some(Drive {
+            root: root.into(),
+            label: s(&label),
+            filesystem: s(&fs),
+            total,
+            free,
+            removable: unsafe { GetDriveTypeW(PCWSTR(w.as_ptr())) } == DRIVE_REMOVABLE,
+        })
+    }
+    #[cfg(not(windows))]
+    {
+        Some(Drive {
+            root: root.into(),
             label: "Home".into(),
             filesystem: "ext4".into(),
             total: 512 * 1024 * 1024 * 1024,
             free: 200 * 1024 * 1024 * 1024,
             removable: false,
-        }]
+        })
     }
 }
 

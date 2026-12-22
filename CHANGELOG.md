@@ -1,5 +1,32 @@
 # Novedades
 
+## 0.1.1
+
+El alimoche echa a volar, y Espacio ya no se queda congelado.
+
+- **El alimoche ahora tiene alas** y es uno solo en toda la app: entra volando al abrirla, planea en círculos mientras se analiza, aterriza junto a cada cosa que se come y, al terminar una limpieza, ocupa la ventana para decirte cuánto has liberado. Un clic o una tecla se saltan ese final, y si tienes desactivados los efectos de animación de Windows, se queda quieto.
+- **Arreglado:** la app se congelaba unos segundos al abrirse y al entrar en Espacio si había un lector de tarjetas o una unidad extraíble vacía.
+
+Si ya tienes GZ Clean, se actualiza solo.
+
+**¿Qué archivo descargo?**
+
+- `gz-clean-0.1.1-x64.msi`: el instalador, lo habitual.
+- `gz-clean-0.1.1-portable.exe`: un solo archivo, sin instalar nada.
+
+Para Windows 10 u 11 de 64 bits. Si Windows dice que «protegió su PC», pulsa **Más información** y luego **Ejecutar de todas formas**.
+
+<details>
+<summary>In English</summary><br>
+
+The vulture takes flight, and Space no longer freezes.
+
+- **The vulture has wings now**, and there is only one in the whole app: it flies in when you open it, circles while a search runs, lands next to everything it eats and, when a clean-up ends, fills the window to tell you how much you freed. A click or a key skips that ending, and with Windows' animation effects off it stays still.
+- **Fixed:** the app froze for a few seconds when opening it and when going to Space if there was an empty card reader or removable drive.
+
+Download the `.msi` to install it, or the portable `.exe` to run it without installing. Windows 10 or 11, 64-bit. If Windows says it "protected your PC", press **More info** and then **Run anyway**. If you already have GZ Clean, it updates itself.
+</details>
+
 ## 0.1.0
 
 La primera versión de GZ Clean.

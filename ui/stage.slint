@@ -1,0 +1,498 @@
+// The stage: the one and only bird, above every page.
+//
+// It is always in one of four places and flies between them, so it never
+// appears or disappears, and any flight can be redirected halfway:
+//
+//   0 perch    the band at the top of the page
+//   1 feast    next to the thing being eaten (Clean, Programs)
+//   2 circles  over the platter, during a long search
+//   3 finale   the middle of the window, to say how it went
+//
+// Everything lets clicks through, except the bird on its perch (it likes to be
+// clicked) and the finale (any click or key skips it).
+
+import { Theme } from "theme.slint";
+import { Bird, Voice, Alimoche, Ease } from "bird.slint";
+
+/// A repeatable random number between 0 and 1.
+global Luck {
+    pure public function of(i: int, salt: int) -> float {
+        return Ease.fract(abs(sin((i * 127.1 + salt * 311.7) * 1rad)) * 437.585);
+    }
+}
+
+/// One loose feather.
+component Feather inherits Rectangle {
+    in property <float> size: 1;
+    in property <color> tint: Theme.cream;
+    width: 26px * root.size;
+    height: 10px * root.size;
+    Path {
+        width: 100%; height: 100%;
+        viewbox-width: 26; viewbox-height: 10;
+        commands: "M1 6C7 0 18 0 25 4C19 10 8 10 1 6Z";
+        fill: root.tint;
+        stroke: Theme.ink;
+        stroke-width: 1.4px * root.size;
+        stroke-line-join: round;
+    }
+}
+
+/// Feathers shaken off when the bird lands, cheers or gets a fright.
+component Puff inherits Rectangle {
+    // Each increment throws a handful.
+    in property <int> shots;
+    in property <length> reach: 90px;
+    property <duration> since;
+    property <bool> on;
+    property <float> p: root.on ? clamp((animation-tick() - root.since) / 900ms, 0, 1) : 0;
+    width: 0px;
+    height: 0px;
+    changed shots => {
+        if !Bird.calm {
+            root.since = animation-tick();
+            root.on = true;
+            over.running = true;
+            over.restart();
+        }
+    }
+    over := Timer {
+        interval: 900ms;
+        running: false;
+        triggered => { self.running = false; root.on = false; }
+    }
+    if root.on: Rectangle {
+        for i in 9: Feather {
+            property <float> side: (i - 4) / 4 + 0.3 * (Luck.of(i, root.shots) - 0.5);
+            size: 0.6 + 0.5 * Luck.of(i, 2);
+            tint: mod(i, 3) == 0 ? Theme.ink : Theme.cream;
+            x: self.side * root.reach * Ease.out(root.p) - self.width / 2;
+            // Up at first, and then they float down.
+            y: (-0.75 * (0.4 + Luck.of(i, 3)) * sin(min(1, root.p * 1.6) * 180deg) + (0.5 * Luck.of(i, 11) - 0.2) * root.p) * root.reach - self.height / 2;
+            transform-origin: { x: self.width / 2, y: self.height / 2 };
+            transform-rotation: (Luck.of(i, 4) * 360 + self.side * 260 * root.p) * 1deg;
+            opacity: root.p < 0.6 ? 1 : (1 - root.p) / 0.4;
+        }
+    }
+}
+
+export component Stage inherits Rectangle {
+    in property <int> page;
+    // The perch, in window coordinates.
+    in property <bool> rest;
+    in property <length> home-x;
+    in property <length> home-y;
+    in property <length> home-width;
+
+    // ---- where to be ------------------------------------------------------------
+    property <int> want: Bird.calm ? 0
+        : Bird.finale ? 3
+        : Voice.page-soars(root.page) && Bird.soar-y > 0 ? 2
+        : Bird.foraging && Bird.forage-page == root.page && Bird.target-x >= 0 ? 1 : 0;
+    property <int> place: 0;
+
+    // Circles: closer (bigger, lower) in front of the platter, turning at the ends.
+    property <angle> orbit: root.place == 2 ? mod(animation-tick() / 1ms, 4200) / 4200 * 360deg : 0deg;
+    property <length> orbit-w: 164px * (1 + 0.24 * sin(root.orbit));
+
+    // The bird eats with its beak on the target, always inside the window.
+    property <length> feast-w: 138px;
+    property <length> finale-w: min(root.width * 0.36, root.height * 0.62);
+
+    pure function dest-w(place: int) -> length {
+        return place == 1 ? root.feast-w : place == 2 ? root.orbit-w : place == 3 ? root.finale-w : root.home-width;
+    }
+    pure function dest-x(place: int) -> length {
+        return place == 1 ? max(4px, Bird.target-x - root.feast-w * 0.9)
+            : place == 2 ? Bird.soar-x + 175px * cos(root.orbit) - root.orbit-w / 2
+            : place == 3 ? (root.width - root.finale-w) / 2
+            : root.home-x;
+    }
+    pure function dest-y(place: int) -> length {
+        return place == 1 ? clamp(Bird.target-y - root.feast-w * 0.33, 0px, max(0px, root.height - root.feast-w * 0.8))
+            : place == 2 ? Bird.soar-y - 118px + 30px * sin(root.orbit) - root.orbit-w * 0.5
+            : place == 3 ? root.height * 0.5 - root.finale-w * 0.62
+            : root.home-y;
+    }
+
+    // ---- flying there -----------------------------------------------------------
+    property <bool> flying: false;
+    property <duration> took-off;
+    property <float> flight-ms: 600;
+    property <length> from-x;
+    property <length> from-y;
+    property <length> from-w;
+    property <float> heading: 1;
+    // Standing: exactly here (kept by hand, so that a flight knows where it starts).
+    property <length> at-x: 0px;
+    property <length> at-y: 0px;
+    property <length> at-w: 156px;
+
+    property <float> p: root.flying ? clamp((animation-tick() - root.took-off) / (root.flight-ms * 1ms), 0, 1) : 1;
+    property <float> e: Ease.in-out(root.p);
+    property <length> goal-x: root.place < 2 && !root.flying ? root.at-x : root.dest-x(root.place);
+    property <length> goal-y: root.place < 2 && !root.flying ? root.at-y : root.dest-y(root.place);
+    property <length> goal-w: root.place < 2 && !root.flying ? root.at-w : root.dest-w(root.place);
+    property <length> far: root.flying ? abs(root.goal-x - root.from-x) + abs(root.goal-y - root.from-y) : 0px;
+    property <length> now-w: root.flying ? root.from-w + (root.goal-w - root.from-w) * root.e : root.goal-w;
+    property <length> now-x: root.flying ? root.from-x + (root.goal-x - root.from-x) * root.e : root.goal-x;
+    // Along an arc, higher the further it goes.
+    property <length> now-y: root.flying
+        ? root.from-y + (root.goal-y - root.from-y) * root.e - min(130px, 24px + root.far * 0.16) * sin(root.p * 180deg)
+        : root.goal-y;
+
+    function fly(to: int, ms: float) {
+        let x = root.now-x;
+        let y = root.now-y;
+        let w = root.now-w;
+        root.from-x = x;
+        root.from-y = y;
+        root.from-w = w;
+        root.place = to;
+        let dx = root.dest-x(to) + root.dest-w(to) / 2 - x - w / 2;
+        root.heading = dx < -30px ? -1 : 1;
+        let d = abs(dx) + abs(root.dest-y(to) - y);
+        root.flight-ms = ms > 0 ? ms : clamp(360 + d / 1px * 0.45, 420, 720);
+        root.took-off = animation-tick();
+        root.flying = true;
+        landing.interval = root.flight-ms * 1ms;
+        landing.running = true;
+        landing.restart();
+    }
+    landing := Timer {
+        interval: 600ms;
+        running: false;
+        triggered => {
+            self.running = false;
+            root.at-x = root.dest-x(root.place);
+            root.at-y = root.dest-y(root.place);
+            root.at-w = root.dest-w(root.place);
+            root.flying = false;
+            root.heading = 1;
+            if root.place < 2 {
+                root.thud();
+            }
+        }
+    }
+
+    // Touchdown: squashed against the floor, and some feathers come off.
+    property <int> landings;
+    property <float> thump: root.landings;
+    animate thump { duration: Bird.calm ? 0ms : 380ms; easing: linear; }
+    function thud() {
+        root.landings += 1;
+        dust.shots += 1;
+    }
+
+    changed want => {
+        if Bird.calm {
+            root.place = 0;
+            root.flying = false;
+            root.settle();
+        } else if root.entered {
+            root.fly(root.want, root.want == 3 ? 620 : 0);
+        }
+    }
+    property <length> target-x: Bird.target-x;
+    property <length> target-y: Bird.target-y;
+    changed target-x => { root.next-bite(); }
+    changed target-y => { root.next-bite(); }
+    function next-bite() {
+        if root.place == 1 && root.want == 1 {
+            root.fly(1, 0);
+        }
+    }
+
+    // The perch moved: with the window, the bird goes along; to another kind of
+    // page, it flies over.
+    property <bool> was-rest;
+    changed rest => { root.settle(); }
+    changed home-x => { root.settle(); }
+    changed home-y => { root.settle(); }
+    changed home-width => { root.settle(); }
+    function settle() {
+        if !root.entered || root.place != 0 || root.flying {
+            root.was-rest = root.rest;
+            return;
+        }
+        if root.rest != root.was-rest && !Bird.calm {
+            root.was-rest = root.rest;
+            root.fly(0, 520);
+        } else {
+            root.was-rest = root.rest;
+            root.at-x = root.home-x;
+            root.at-y = root.home-y;
+            root.at-w = root.home-width;
+        }
+    }
+
+    // The app opens: the bird comes in from the right, across the window, and lands.
+    property <bool> entered: false;
+    Timer {
+        interval: 180ms;
+        running: !root.entered;
+        triggered => {
+            root.entered = true;
+            root.was-rest = root.rest;
+            if Bird.calm {
+                root.settle();
+            } else {
+                root.at-x = root.width + 40px;
+                root.at-y = root.height * 0.42;
+                root.at-w = root.home-width * 0.6;
+                root.fly(0, 1050);
+                if root.want != 0 { root.fly(root.want, 0); }
+            }
+        }
+    }
+
+    // ---- gestures ---------------------------------------------------------------
+    // Wings open for a moment: when cheering, when clicked, or just because.
+    property <bool> ruffled: false;
+    property <int> ruffles: Bird.ruffles;
+    property <int> cheers: Bird.cheers;
+    property <bool> nervous: Bird.nervous;
+    property <duration> ruffled-at;
+    function ruffle(for-ms: float) {
+        if Bird.calm { return; }
+        root.ruffled-at = animation-tick();
+        root.ruffled = true;
+        calm-down.interval = for-ms * 1ms;
+        calm-down.running = true;
+        calm-down.restart();
+    }
+    calm-down := Timer {
+        interval: 700ms;
+        running: false;
+        triggered => { self.running = false; root.ruffled = false; }
+    }
+    changed ruffles => { root.ruffle(760); dust.shots += 1; }
+    changed cheers => { root.ruffle(900); dust.shots += 1; }
+    changed nervous => { if root.nervous { root.ruffle(420); dust.shots += 1; } }
+
+    // Now and then, a gesture of its own: a stretch or a look around.
+    property <int> whims;
+    property <float> glance: 0;
+    animate glance { duration: 420ms; easing: cubic-bezier(0.34, 1.56, 0.64, 1); }
+    Timer {
+        interval: 9s;
+        running: !Bird.calm && !Bird.asleep && root.place == 0 && !root.flying;
+        triggered => {
+            root.whims += 1;
+            if mod(root.whims, 3) == 0 {
+                root.ruffle(620);
+            } else {
+                root.glance = mod(root.whims, 3) == 1 ? -9 : 11;
+                look-back.running = true;
+                look-back.restart();
+            }
+        }
+    }
+    look-back := Timer {
+        interval: 1100ms;
+        running: false;
+        triggered => { self.running = false; root.glance = 0; }
+    }
+
+    // ---- the finale -------------------------------------------------------------
+    property <duration> curtain-up;
+    property <bool> finale: Bird.finale;
+    changed finale => {
+        if root.finale {
+            root.curtain-up = animation-tick();
+            root.veil-x = root.now-x + root.now-w / 2;
+            root.veil-y = root.now-y + root.now-w * 0.4;
+            gulp.running = true;
+            gulp.restart();
+            curtain.running = true;
+            curtain.restart();
+        } else {
+            gulp.running = false;
+            curtain.running = false;
+            Bird.crop = 1;
+            root.veil-x = root.home-x + root.home-width / 2;
+            root.veil-y = root.home-y + root.home-width * 0.4;
+        }
+    }
+    gulp := Timer {
+        interval: 760ms;
+        running: false;
+        triggered => { self.running = false; Bird.crop = 1; burst.shots += 1; }
+    }
+    curtain := Timer {
+        interval: 2700ms;
+        running: false;
+        triggered => { self.running = false; Bird.finale = false; }
+    }
+    property <length> veil-x;
+    property <length> veil-y;
+    // A lilac circle grows from the bird until it covers the window.
+    property <float> veil: Bird.finale ? 1 : 0;
+    animate veil { duration: Bird.calm ? 0ms : 560ms; easing: cubic-bezier(0.65, 0, 0.35, 1); }
+    // The sentence pops in, a little too big at first, once the circle has
+    // covered the window. By the clock, because a delay does not wait here.
+    property <float> cue: Bird.finale ? clamp(((animation-tick() - root.curtain-up) / 1ms - 470) / 420, 0, 1) - 1 : -1;
+    property <float> title: root.cue <= -1 ? 0 : 1 + 2.4 * root.cue * root.cue * root.cue + 1.4 * root.cue * root.cue;
+
+    if root.veil > 0.001: Rectangle {
+        clip: true;
+        Rectangle {
+            property <length> r: root.veil * sqrt((root.width / 1px) * (root.width / 1px) + (root.height / 1px) * (root.height / 1px)) * 1px;
+            x: root.veil-x - self.r;
+            y: root.veil-y - self.r;
+            width: self.r * 2;
+            height: self.r * 2;
+            border-radius: self.r;
+            background: Theme.lilac;
+        }
+        // Rays turning slowly behind the bird
+        Path {
+            property <length> side: max(root.width, root.height) * 1.6;
+            x: (root.width - self.side) / 2;
+            y: root.height * 0.42 - self.side / 2;
+            width: self.side;
+            height: self.side;
+            viewbox-x: -100; viewbox-y: -100; viewbox-width: 200; viewbox-height: 200;
+            commands: "M0 0L100-13 100 13ZM0 0L93 39 80 61ZM0 0L61 80 39 93ZM0 0L13 100-13 100ZM0 0L-39 93-61 80ZM0 0L-80 61-93 39ZM0 0L-100 13-100-13ZM0 0L-93-39-80-61ZM0 0L-61-80-39-93ZM0 0L-13-100 13-100ZM0 0L39-93 61-80ZM0 0L80-61 93-39Z";
+            fill: #ffffff38;
+            opacity: clamp(root.title, 0, 1);
+            transform-origin: { x: self.side / 2, y: self.side / 2 };
+            transform-rotation: (animation-tick() - root.curtain-up) / 1ms * 0.012deg;
+        }
+        // It rains feathers
+        for i in 24: Feather {
+            property <float> fall: clamp(((animation-tick() - root.curtain-up) / 1ms - 260 - 700 * Luck.of(i, 5)) / (1700 + 900 * Luck.of(i, 6)), 0, 1);
+            size: 1 + 1.1 * Luck.of(i, 7);
+            tint: mod(i, 4) == 0 ? Theme.ink : mod(i, 4) == 1 ? Theme.beak : Theme.cream;
+            x: root.width * (i + Luck.of(i, 8)) / 24 + 34px * sin((self.fall * 2 + Luck.of(i, 9)) * 360deg);
+            y: -40px + (root.height + 80px) * self.fall;
+            transform-origin: { x: self.width / 2, y: self.height / 2 };
+            transform-rotation: (Luck.of(i, 10) * 180 + 50 * sin((self.fall * 2 + Luck.of(i, 9)) * 360deg)) * 1deg;
+            opacity: clamp(root.veil * 3 - 2, 0, 1);
+        }
+        Text {
+            x: 40px;
+            width: root.width - 80px;
+            y: root.height * 0.5 + root.finale-w * 0.27;
+            text: Bird.finale-text;
+            color: Theme.ink;
+            font-size: clamp(min(root.width * 0.074, root.height * 0.115), 44px, 104px);
+            font-weight: 800;
+            letter-spacing: -0.035 * self.font-size;
+            horizontal-alignment: center;
+            wrap: word-wrap;
+            opacity: clamp(root.title * 1.6, 0, 1);
+            transform-origin: { x: self.width / 2, y: self.height / 2 };
+            transform-scale: 0.7 + 0.3 * root.title;
+        }
+        TouchArea {
+            enabled: Bird.finale;
+            clicked => { Bird.finale = false; }
+        }
+    }
+
+    // ---- the bird ---------------------------------------------------------------
+    // Its shadow on the platter
+    if root.place == 2 && !root.flying: Rectangle {
+        x: Bird.soar-x + 110px * cos(root.orbit) - self.width / 2;
+        y: Bird.soar-y + 30px * sin(root.orbit) - self.height / 2;
+        width: root.orbit-w * 0.5;
+        height: self.width;
+        border-radius: self.width / 2;
+        transform-origin: { x: self.width / 2, y: self.height / 2 };
+        transform-scale-y: 0.26;
+        background: #1e153348;
+    }
+
+    if root.place == 0 && !root.flying && !Bird.finale: TouchArea {
+        x: root.at-x + root.at-w * 0.12;
+        y: root.at-y;
+        width: root.at-w * 0.8;
+        height: root.at-w * 0.78;
+        mouse-cursor: pointer;
+        clicked => { Bird.stirred(); Bird.ruffles += 1; }
+    }
+
+    dust := Puff {
+        x: root.now-x + root.now-w * 0.52;
+        y: root.now-y + root.now-w * 0.7;
+        reach: root.now-w * 0.75;
+    }
+
+    bird := Alimoche {
+        property <bool> aloft: root.flying || root.place >= 2;
+        property <float> thud-p: Ease.fract(root.thump);
+        property <float> open-wings: self.aloft || root.ruffled ? 1 : 0;
+        animate open-wings { duration: Bird.calm ? 0ms : 190ms; easing: cubic-bezier(0.23, 1, 0.32, 1); }
+
+        visible: root.entered;
+        x: root.now-x;
+        y: root.now-y;
+        width: root.now-w;
+        spread: self.open-wings;
+        // Quick beats between places, wide slow ones over the platter.
+        beat: self.open-wings <= 0 || Bird.calm ? 0
+            : root.flying ? (animation-tick() - root.took-off) / 250ms
+            : root.place == 2 ? (animation-tick() / 1ms) / 760
+            : root.place == 3 ? (animation-tick() - root.curtain-up) / 420ms
+            : (animation-tick() - root.ruffled-at) / 280ms;
+        effort: root.place == 2 && !root.flying ? 0.62 : 1;
+        lean: root.flying ? 24 * sin(root.p * 180deg) - (root.p > 0.72 && root.place < 2 ? 16 * sin((root.p - 0.72) / 0.28 * 180deg) : 0)
+            : root.place == 2 ? 20 + 6 * cos(root.orbit)
+            : root.place == 3 ? -6 : root.glance;
+        // Over the platter it turns round at both ends of the circle.
+        turn: root.flying ? root.heading : root.place == 2 ? clamp(-3.2 * sin(root.orbit), -1, 1) : 1;
+        squash: root.landings == 0 || self.thud-p <= 0 ? 0 : sin(min(1, self.thud-p * 1.5) * 180deg) * (1 - 0.4 * self.thud-p);
+        gape: root.place == 3 ? clamp(root.title, 0, 1) * (0.55 + 0.45 * sin((animation-tick() - root.curtain-up) / 420ms * 360deg))
+            : root.ruffled ? 0.7 : 0;
+        halo: Theme.dark && root.place != 0 && !Bird.finale ? Theme.lilac : transparent;
+        asleep: Bird.asleep && root.place == 0;
+        sniffing: root.place == 0 && !root.flying && Voice.page-sniffs(root.page);
+        munching: root.place == 0 && !root.flying && Voice.page-munches(root.page);
+        nervous: Bird.nervous;
+        crop: Bird.crop;
+        pecks: Bird.bites;
+        cheers: Bird.cheers;
+    }
+
+    burst := Puff {
+        x: root.width / 2;
+        y: root.height * 0.42;
+        reach: root.finale-w * 0.95;
+    }
+
+    // The morsel: the size that was just eaten flies into the beak.
+    property <float> bite-p: Bird.bites;
+    animate bite-p { duration: 380ms; easing: linear; }
+    property <float> bite: root.bite-p - floor(root.bite-p);
+    if root.place == 1 && !root.flying && root.bite > 0 && Bird.morsel != "": Rectangle {
+        width: morsel.preferred-width + 24px;
+        height: 34px;
+        x: root.at-x + root.at-w * 0.9 + (1 - Ease.out(root.bite)) * 90px;
+        y: root.at-y + root.at-w * 0.22 - self.height / 2 - 34px * sin(root.bite * 180deg);
+        border-radius: 17px;
+        background: Theme.beak;
+        transform-origin: { x: 0px, y: self.height / 2 };
+        transform-scale: 1.15 - 0.95 * root.bite * root.bite;
+        morsel := Text {
+            text: Bird.morsel;
+            font-size: 18px;
+            font-weight: 800;
+            color: Theme.ink;
+        }
+    }
+
+    // Fast asleep
+    if Bird.asleep && root.place == 0 && !root.flying && !Bird.calm: Rectangle {
+        for i in 3: Text {
+            property <float> q: Ease.fract(animation-tick() / 3900ms + i / 3);
+            text: "z";
+            x: root.at-x + root.at-w * (0.8 + 0.16 * self.q) + 5px * sin(self.q * 540deg);
+            y: root.at-y + root.at-w * (0.06 - 0.16 * self.q);
+            color: Theme.ink;
+            font-size: root.at-w * (0.07 + 0.07 * self.q);
+            font-weight: 800;
+            opacity: sin(self.q * 180deg);
+        }
+    }
+}

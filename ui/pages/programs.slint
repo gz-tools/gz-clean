@@ -3,7 +3,7 @@
 import { ListView } from "std-widgets.slint";
 import { Theme, Icons } from "../theme.slint";
 import { Card, Icon, PageHeader, InfoBar, Dialog, Badge, Avatar, SearchBox, EmptyState, IconButton, Loader, MenuButton, PrimaryButton, ProgressBar, Select, SoftButton, Tick } from "../components.slint";
-import { Bird } from "../bird.slint";
+import { Bird, Platter } from "../bird.slint";
 import { Programs, ProgramItem, LeftoverItem } from "../globals.slint";
 
 component ProgramRow inherits Rectangle {
@@ -393,7 +393,11 @@ export component ProgramsPage inherits Rectangle {
         }
         Card {
             vertical-stretch: 1;
-            VerticalLayout {
+            if Programs.state == 4: VerticalLayout {
+                alignment: center;
+                Platter { cross-axis-self-alignment: center; }
+            }
+            if Programs.state == 2: VerticalLayout {
                 padding: 6px;
                 ListView {
                     for item in Programs.queue: QueueRow {

@@ -1,7 +1,7 @@
 //! "Space" page: drive list, scanning, ring chart and contents list.
 
 use std::cell::RefCell;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
@@ -30,6 +30,9 @@ struct State {
     method: Option<Method>,
     seconds: f64,
     timer: Option<slint::Timer>,
+    // What each drive last answered, and the ones that have not answered yet.
+    drives: Vec<sys::Drive>,
+    asking: HashSet<String>,
 }
 
 thread_local! {
@@ -180,9 +183,36 @@ pub fn entered(app: &AppWindow) {
     }
 }
 
+/// Asks every drive in the background, each on its own thread: an empty card
+/// reader takes 10 seconds to answer and must not hold up the window nor the
+/// other drives. The list keeps the last answers meanwhile.
 fn refresh_drives(app: &AppWindow) {
+    let roots = sys::drive_roots();
+    let ask: Vec<String> = with(|s| {
+        s.drives.retain(|d| roots.contains(&d.root));
+        roots.into_iter().filter(|r| s.asking.insert(r.clone())).collect()
+    });
+    show_drives(app);
+    for root in ask {
+        let w = app.as_weak();
+        std::thread::spawn(move || {
+            let answer = sys::drive(&root);
+            let _ = w.upgrade_in_event_loop(move |app| {
+                with(|s| {
+                    s.asking.remove(&root);
+                    s.drives.retain(|d| d.root != root);
+                    s.drives.extend(answer);
+                    s.drives.sort_by(|a, b| a.root.cmp(&b.root));
+                });
+                show_drives(&app);
+            });
+        });
+    }
+}
+
+fn show_drives(app: &AppWindow) {
     let admin = sys::is_admin();
-    let items: Vec<DriveItem> = sys::drives()
+    let items: Vec<DriveItem> = with(|s| s.drives.clone())
         .into_iter()
         .map(|d| {
             let letter = d.root.trim_end_matches('\\');
@@ -448,7 +478,7 @@ fn trash(app: &AppWindow, id: u32) {
         let _ = w.upgrade_in_event_loop(move |app| {
             let g = app.global::<Space>();
             g.set_trashing(false);
-            bird::swallow(&app, bird::SPACE, result.is_ok().then(|| bird::ate(&fmt::size(size))));
+            bird::swallow(&app, bird::SPACE, result.is_ok().then(|| bird::ate(&fmt::size(size))), false);
             match result {
                 Ok(()) => {
                     let focus = with(|s| {
@@ -481,7 +511,7 @@ fn trash(app: &AppWindow, id: u32) {
 
 pub fn relocalize(app: &AppWindow) {
     app.global::<Space>().set_message("".into());
-    refresh_drives(app);
+    show_drives(app);
     if with(|s| s.tree.is_some()) {
         update_summary(app);
         recolor(app);

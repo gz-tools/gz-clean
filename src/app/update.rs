@@ -135,7 +135,7 @@ fn install_when_idle(app: &AppWindow, file: std::path::PathBuf, version: String)
         s.idle.start(TimerMode::Repeated, IDLE_POLL, move || {
             let Some(app) = w.upgrade() else { return };
             let voice = app.global::<Voice>();
-            if voice.invoke_busy() || voice.invoke_reviewing() || app.global::<Bird>().get_foraging() {
+            if voice.invoke_busy() || voice.invoke_reviewing() || app.global::<Bird>().get_foraging() || app.global::<Bird>().get_finale() {
                 return;
             }
             with(|s| s.idle.stop());

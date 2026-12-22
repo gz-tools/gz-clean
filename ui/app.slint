@@ -3,7 +3,8 @@
 import { Palette } from "std-widgets.slint";
 import { Theme, Icons } from "theme.slint";
 import { NavItem, Tip, TipLayer } from "components.slint";
-import { Bird, Voice, Perch, Forager } from "bird.slint";
+import { Bird, Voice, Perch } from "bird.slint";
+import { Stage } from "stage.slint";
 import { Space, Clean, Programs, Startup, Dupes, Settings, Nav, Updates } from "globals.slint";
 import { SpacePage } from "pages/space.slint";
 import { CleanPage } from "pages/clean.slint";
@@ -25,6 +26,11 @@ export component AppWindow inherits Window {
     default-font-size: 14px;
     default-font-family: "Gabarito";
 
+    // Copied by hand: a binding would go round in circles through the layout.
+    property <length> room: 780px;
+    init => { self.room = self.height; }
+    changed height => { root.room = self.height; }
+
     // A tooltip never outlives its page.
     property <int> page: Nav.page;
     changed page => { Tip.text = ""; }
@@ -36,6 +42,10 @@ export component AppWindow inherits Window {
         focus-on-tab-navigation: false;
         capture-key-pressed(e) => {
             Bird.stirred();
+            if Bird.finale {
+                Bird.finale = false;
+                return accept;
+            }
             return reject;
         }
         TouchArea {
@@ -124,7 +134,7 @@ export component AppWindow inherits Window {
                     VerticalLayout {
                         perch := Perch {
                             page: Nav.page;
-                            away: forager.away && Bird.forage-page == Nav.page;
+                            room: root.room;
                             hint: Nav.page == 0 ? (Space.state == 1 ? @tr("Analyzing {}", Space.scan-target) : Space.state == 2 ? "" : @tr("See what is taking up space on your computer."))
                                 : Nav.page == 1 ? @tr("Free up space safely. Your passwords and personal folders are not touched; old downloads, only if you tick them.")
                                 : Nav.page == 2 ? (Programs.state == 1 ? Programs.count-label : "")
@@ -143,15 +153,18 @@ export component AppWindow inherits Window {
                             SettingsPage { visible: Nav.page == 5; }
                         }
                     }
-                    forager := Forager {
-                        here: Bird.forage-page == Nav.page;
-                        home-x: perch.bird-x;
-                        home-y: perch.bird-y;
-                        home-width: perch.bird-width;
-                    }
                 }
             }
         }
+    }
+
+    // The bird, over everything
+    Stage {
+        page: Nav.page;
+        rest: perch.rest;
+        home-x: perch.bird-x;
+        home-y: perch.bird-y;
+        home-width: perch.bird-width;
     }
 
     TipLayer { }
