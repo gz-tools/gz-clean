@@ -4,6 +4,7 @@ import { ListView } from "std-widgets.slint";
 import { Theme, Icons } from "../theme.slint";
 import { Card, Icon, InfoBar, Dialog, EmptyState, IconButton, PrimaryButton, ProgressBar, Select, SoftButton, Tick } from "../components.slint";
 import { Dupes, DupeRow } from "../globals.slint";
+import { Platter } from "../bird.slint";
 
 component Row inherits Rectangle {
     in property <DupeRow> data;
@@ -189,6 +190,7 @@ export component DupesPage inherits Rectangle {
             if Dupes.state == 1: VerticalLayout {
                 alignment: center;
                 spacing: 14px;
+                Platter { cross-axis-self-alignment: center; }
                 ProgressBar {
                     width: min(420px, root.width - 128px);
                     cross-axis-self-alignment: center;

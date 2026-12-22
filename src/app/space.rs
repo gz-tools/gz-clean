@@ -478,7 +478,7 @@ fn trash(app: &AppWindow, id: u32) {
         let _ = w.upgrade_in_event_loop(move |app| {
             let g = app.global::<Space>();
             g.set_trashing(false);
-            bird::swallow(&app, bird::SPACE, result.is_ok().then(|| bird::ate(&fmt::size(size))));
+            bird::swallow(&app, bird::SPACE, result.is_ok().then(|| bird::ate(&fmt::size(size))), false);
             match result {
                 Ok(()) => {
                     let focus = with(|s| {

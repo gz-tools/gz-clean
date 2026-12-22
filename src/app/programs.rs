@@ -798,6 +798,7 @@ fn delete_leftovers(app: &AppWindow) {
                 &app,
                 bird::PROGRAMS,
                 errors.is_empty().then(|| if size > 0 { bird::ate(&fmt::size(size)) } else { fewer_leftovers(ok) }),
+                true,
             );
             let g = app.global::<Programs>();
             let removed = fmt::counted(ok as u64, tx("leftover deleted", "resto borrado"), tx("leftovers deleted", "restos borrados"));

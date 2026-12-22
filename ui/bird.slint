@@ -3,13 +3,16 @@
 // Bin: it swells with every bite and empties with a gulp.
 //
 // The drawing is the approved SVG (viewBox "30 82 462 362", facing right),
-// split in pieces so the lid, pupil, crop and whole body can move. Moods and
-// timings copy GZ Downloader's magpie: blink every 5.2 s, peck 340 ms, double
-// hop 2 × 460 ms, shiver 110 ms, breathe 2.6 s and the same ease-out curve,
-// cubic-bezier(0.23, 1, 0.32, 1).
+// split in pieces so the lid, pupil, beak, crop, wings and whole body can move.
+// Moods and timings copy GZ Downloader's magpie: blink every 5.2 s, peck 340 ms,
+// double hop 2 × 460 ms, shiver 110 ms, breathe 2.6 s and the same ease-out
+// curve, cubic-bezier(0.23, 1, 0.32, 1).
+//
+// There is only one bird. It lives in `stage.slint`, above every page, and
+// flies from place to place; the perch and the pages only say where to land.
 
 import { Theme } from "theme.slint";
-import { Space, Clean, Programs, Startup, Dupes } from "globals.slint";
+import { Space, Clean, Programs, Startup, Dupes, Nav } from "globals.slint";
 
 /// What the bird is doing, shared by the perch, the forager and Rust.
 export global Bird {
@@ -25,7 +28,7 @@ export global Bird {
     // Nerves after an error.
     in property <bool> nervous;
     // Crop size: 1 is empty, about 1.6 is full.
-    in property <float> crop: 1;
+    in-out property <float> crop: 1;
     // Each increment is one bite (a peck), and one double hop for cheers.
     in property <int> bites;
     in-out property <int> cheers;
@@ -33,11 +36,18 @@ export global Bird {
     // centre-left of the item being eaten, in window coordinates.
     in property <bool> foraging;
     in property <int> forage-page: -1;
-    // The job went well: jump for joy when back on the perch.
-    in property <bool> proud: true;
-    in-out property <length> target-x;
+    // -1px: nothing to eat yet, so the bird waits on the perch.
+    in-out property <length> target-x: -1px;
     in-out property <length> target-y;
     in-out property <string> morsel;
+    // The big finish: the bird takes over the whole window and says the result.
+    in-out property <bool> finale;
+    in property <string> finale-text;
+    // Centre of the platter the bird circles over during a long search.
+    in-out property <length> soar-x;
+    in-out property <length> soar-y;
+    // Each increment spreads the wings for a moment (clicking the bird does it).
+    in-out property <int> ruffles;
     // Something happened: the user moved, clicked or typed.
     callback stirred();
 }
@@ -72,16 +82,122 @@ export global Ease {
     }
 }
 
+/// One wing, drawn from its angle: a cream arm that bends and seven ink flight
+/// feathers that fan out behind it. Same units as the rest of the drawing.
+component Wing inherits Rectangle {
+    in property <float> k;
+    // The shoulder.
+    in property <float> sx;
+    in property <float> sy;
+    // 0 = folded away, 1 = open.
+    in property <float> spread;
+    // 1 = up, -1 = down, and how far it turns between them.
+    in property <float> lift;
+    in property <float> swing: 65;
+    // The tip trails behind the arm.
+    in property <float> lag;
+    in property <color> arm: Theme.cream;
+    in property <color> halo: transparent;
+
+    property <float> angle: 180 - root.swing * root.lift;
+    property <float> bend: -30 * root.lag;
+    property <float> facing: abs(sin(root.angle * 1deg));
+    property <float> long: 215 * root.spread * (0.74 + 0.26 * root.facing);
+
+    // Paths are written in tenths of a unit, without decimals: Slint would write
+    // them with the comma of the system's language, which a path does not accept.
+
+    // A point of the arm: `u` goes from the shoulder (0) to the tip (1).
+    pure function px(u: float) -> float {
+        return root.sx + root.long * u * cos((root.angle + root.bend * u) * 1deg);
+    }
+    pure function py(u: float) -> float {
+        return root.sy - root.long * u * sin((root.angle + root.bend * u) * 1deg);
+    }
+    // The same point moved towards the front edge (or the back one, if negative).
+    pure function edge(u: float, w: float) -> string {
+        return " " + round(10 * (root.px(u) + root.spread * w * (0.35 + 0.65 * root.facing)))
+            + " " + round(10 * (root.py(u) + root.spread * w * 0.5 * (1 - root.facing)));
+    }
+    pure function feather(i: int, reach: float) -> string {
+        let u = 0.28 + i * 0.115;
+        let fan = (64 - i * 9.5) * 1deg;
+        let len = (96 + i * 13) * root.spread * reach;
+        let a = (root.angle + root.bend * u) * 1deg;
+        let x = root.px(u);
+        let y = root.py(u);
+        return "M" + round(10 * x) + " " + round(10 * y)
+            + "L" + round(10 * (x + len * (cos(a) * cos(fan) - sin(fan))))
+            + " " + round(10 * (y - len * (sin(a) * cos(fan) - 0.12 * sin(fan))));
+    }
+    pure function fan(reach: float) -> string {
+        return root.feather(0, reach) + root.feather(1, reach) + root.feather(2, reach) + root.feather(3, reach)
+            + root.feather(4, reach) + root.feather(5, reach) + root.feather(6, reach);
+    }
+    property <string> feathers: root.fan(1);
+
+    visible: root.spread > 0.03;
+    Path {
+        width: root.width; height: root.height;
+        viewbox-x: 300; viewbox-y: 820; viewbox-width: 4620; viewbox-height: 3620;
+        commands: root.feathers;
+        stroke: root.halo;
+        stroke-width: 42 * root.spread * root.k * 1px;
+        stroke-line-cap: round;
+    }
+    Path {
+        width: root.width; height: root.height;
+        viewbox-x: 300; viewbox-y: 820; viewbox-width: 4620; viewbox-height: 3620;
+        commands: root.feathers;
+        stroke: #1e1533;
+        stroke-width: 31 * root.spread * root.k * 1px;
+        stroke-line-cap: round;
+    }
+    // the shaft of each feather, so that they do not melt into one stain
+    Path {
+        width: root.width; height: root.height;
+        viewbox-x: 300; viewbox-y: 820; viewbox-width: 4620; viewbox-height: 3620;
+        commands: root.fan(0.8);
+        stroke: #66559a;
+        stroke-width: 5 * root.spread * root.k * 1px;
+        stroke-line-cap: round;
+    }
+    Path {
+        width: root.width; height: root.height;
+        viewbox-x: 300; viewbox-y: 820; viewbox-width: 4620; viewbox-height: 3620;
+        commands: "M" + root.edge(0, 40) + "C" + root.edge(0.35, 46) + root.edge(0.7, 34) + root.edge(1.06, 8)
+            + "C" + root.edge(0.86, -26) + root.edge(0.5, -52) + root.edge(0, -56)
+            + "Q" + root.edge(-0.24, -8) + root.edge(0, 40) + "Z";
+        fill: root.arm;
+        stroke: #1e1533;
+        stroke-width: 10 * root.k * 1px;
+        stroke-line-join: round;
+    }
+}
+
 /// The drawing, with all its moods. `width` sets the size.
 export component Alimoche inherits Rectangle {
     in property <bool> calm: Bird.calm;
     in property <bool> asleep;
     in property <bool> sniffing;
     in property <bool> munching;
-    in property <bool> walking;
     in property <bool> nervous;
-    in property <bool> facing-left;
+    // 1 looks right, -1 left; in between it is turning round.
+    in property <float> turn: 1;
     in property <float> crop: 1;
+    // Wings: 0 folded, 1 open; `beat` is the phase of the flap, in turns.
+    in property <float> spread;
+    in property <float> beat;
+    // How much of the flap is used: 1 beats hard, 0.3 glides.
+    in property <float> effort: 1;
+    // Leaning forward (degrees), around the middle of the body.
+    in property <float> lean;
+    // Landing: 1 is squashed flat against the floor.
+    in property <float> squash;
+    // Beak: 0 closed, 1 wide open.
+    in property <float> gape;
+    // Light edge for the ink feathers, over a dark page.
+    in property <color> halo: transparent;
     // One-shot counters: animate up by one per peck / blink, by two per cheer.
     in property <int> pecks;
     in property <int> cheers;
@@ -98,18 +214,18 @@ export component Alimoche inherits Rectangle {
     property <float> blink-p: root.blinks;
     animate blink-p { duration: root.calm ? 0ms : 260ms; easing: linear; }
     property <float> crop-shown: root.crop;
-    animate crop-shown { duration: root.calm ? 0ms : 240ms; easing: cubic-bezier(0.23, 1, 0.32, 1); }
+    animate crop-shown { duration: root.calm ? 0ms : 320ms; easing: cubic-bezier(0.34, 1.56, 0.64, 1); }
 
     // Loops read the clock only while they run, so an idle bird costs nothing.
-    property <float> loop-ms: (root.calm || !(root.sniffing || root.munching || root.walking || root.nervous || root.asleep)) ? 0 : animation-tick() / 1ms;
+    property <float> loop-ms: (root.calm || !(root.sniffing || root.munching || root.nervous || root.asleep)) ? 0 : animation-tick() / 1ms;
 
-    // peck: 0 → 19deg at 28 % → 0 at 55 %.
+    // peck: 0 → 27deg at 28 % → 0 at 55 %.
     pure function peck-angle(p: float) -> float {
         if p <= 0 || p >= 0.55 { return 0; }
-        if p < 0.28 { return 19 * Ease.out(p / 0.28); }
-        return 19 * (1 - Ease.out((p - 0.28) / 0.27));
+        if p < 0.28 { return 27 * Ease.out(p / 0.28); }
+        return 27 * (1 - Ease.out((p - 0.28) / 0.27));
     }
-    // hop: up 34px and -5deg at 45 %, back down at 100 %.
+    // hop: up 60px and -5deg at 45 %, back down at 100 %.
     pure function hop-amount(p: float) -> float {
         if p <= 0 { return 0; }
         if p < 0.45 { return Ease.out(p / 0.45); }
@@ -118,10 +234,10 @@ export component Alimoche inherits Rectangle {
     // sniff (0.9 s): the head goes down in two little tugs and comes back.
     pure function sniff-angle(ms: float) -> float {
         let p = Ease.fract(ms / 900);
-        if p < 0.14 { return 7 * Ease.out(p / 0.14); }
-        if p < 0.24 { return 7 - 3 * Ease.out((p - 0.14) / 0.1); }
-        if p < 0.38 { return 4 + 5 * Ease.out((p - 0.24) / 0.14); }
-        if p < 0.72 { return 9 * (1 - Ease.out((p - 0.38) / 0.34)); }
+        if p < 0.14 { return 9 * Ease.out(p / 0.14); }
+        if p < 0.24 { return 9 - 4 * Ease.out((p - 0.14) / 0.1); }
+        if p < 0.38 { return 5 + 8 * Ease.out((p - 0.24) / 0.14); }
+        if p < 0.72 { return 13 * (1 - Ease.out((p - 0.38) / 0.34)); }
         return 0;
     }
     // shiver: 110 ms each way, linear: translateX(±5px) rotate(±2deg).
@@ -135,9 +251,9 @@ export component Alimoche inherits Rectangle {
     property <float> hop: root.calm ? 0 : root.hop-amount(Ease.fract(root.hop-p));
     property <float> sniff: root.sniffing && !root.calm ? root.sniff-angle(root.loop-ms) : 0;
     property <float> shake: root.nervous && !root.calm ? root.shiver(root.loop-ms) : 0;
-    // walking: a little bounce and sway every 240 ms.
-    property <float> walk-phase: root.walking && !root.calm ? Ease.fract(root.loop-ms / 240) : 0;
     property <float> breath: root.asleep && !root.calm ? Ease.in-out(1 - abs(Ease.fract(root.loop-ms / 5200) * 2 - 1)) : 0;
+    // The beak opens while it pecks, and whenever it is told to.
+    property <float> open: max(root.gape, min(1, root.peck / 20));
 
     // lid: blink closes over 104 ms and opens over 156 ms (95 %–100 % of 5.2 s).
     property <float> blink-q: Ease.fract(root.blink-p);
@@ -153,156 +269,221 @@ export component Alimoche inherits Rectangle {
     // Pupil: follows the pointer, up to 9 units from the centre of the eye.
     property <length> eye-x: self.absolute-position.x + (328 - 30) * root.k * 1px;
     property <length> eye-y: self.absolute-position.y + (164 - 82) * root.k * 1px;
-    property <float> dx: Bird.pointer-x < 0 ? 0 : (root.facing-left ? -1 : 1) * (Bird.pointer-x - root.eye-x) / 1px;
+    property <float> dx: Bird.pointer-x < 0 ? 0 : (root.turn < 0 ? -1 : 1) * (Bird.pointer-x - root.eye-x) / 1px;
     property <float> dy: Bird.pointer-x < 0 ? 0 : (Bird.pointer-y - root.eye-y) / 1px;
     property <float> dist: max(1, sqrt(root.dx * root.dx + root.dy * root.dy));
     property <float> reach: min(1, root.dist / 120) * 9;
+
+    // Down is quick and the way up slower, as when a big bird pushes the air.
+    property <float> lift: (1 - root.effort) * 0.42 + root.effort * (0.12 + 0.88 * cos(root.beat * 360deg));
+    property <float> lag: root.effort * sin(root.beat * 360deg);
 
     flip := Rectangle {
         width: root.width;
         height: root.height;
         transform-origin: { x: self.width / 2, y: self.height / 2 };
-        transform-scale-x: root.facing-left ? -1 : 1;
+        transform-scale-x: root.turn;
 
-        body := Rectangle {
+        // Flying: the body leans and bobs against the beat of the wings.
+        glide := Rectangle {
             width: root.width;
             height: root.height;
-            x: (5 * root.shake) * root.k * 1px;
-            y: (-34 * root.hop - 10 * sin(root.walk-phase * 180deg)) * root.k * 1px;
-            transform-origin: { x: (283 - 30) * root.k * 1px, y: (438 - 82) * root.k * 1px };
-            transform-rotation: (root.peck + root.sniff - 5 * root.hop + 2 * root.shake + 4 * sin(root.walk-phase * 360deg)) * 1deg;
-            transform-scale-y: 1 - 0.035 * root.breath;
+            y: (18 * root.lag * root.spread) * root.k * 1px;
+            transform-origin: { x: (262 - 30) * root.k * 1px, y: (240 - 82) * root.k * 1px };
+            transform-rotation: root.lean * 1deg;
 
-            // legs
-            Path {
-                width: root.width; height: root.height;
-                viewbox-x: 30; viewbox-y: 82; viewbox-width: 462; viewbox-height: 362;
-                commands: "M264 386v52M302 380v58";
-                stroke: #e0a63a;
-                stroke-width: 12 * root.k * 1px;
-                stroke-line-cap: round;
-            }
-            // tail
-            Path {
-                width: root.width; height: root.height;
-                viewbox-x: 30; viewbox-y: 82; viewbox-width: 462; viewbox-height: 362;
-                commands: "M202 292 66 346a17 17 0 0 0 8 33l184-2Z";
-                fill: #f5efe4;
-                stroke: #1e1533;
-                stroke-width: 12 * root.k * 1px;
-                stroke-line-join: round;
-            }
-            // shaggy nape
-            Path {
-                width: root.width; height: root.height;
-                viewbox-x: 30; viewbox-y: 82; viewbox-width: 462; viewbox-height: 362;
-                commands: "M252 112 182 124 212 142 166 158 206 170 172 190 222 196Z";
-                fill: #f5efe4;
-                stroke: #1e1533;
-                stroke-width: 9 * root.k * 1px;
-                stroke-line-join: round;
-            }
-            // crop: the Recycle Bin. It grows from the side joined to the body.
-            Rectangle {
+            body := Rectangle {
                 width: root.width;
                 height: root.height;
-                transform-origin: { x: (338 - 30) * root.k * 1px, y: (250 - 82) * root.k * 1px };
-                transform-scale: root.crop-shown;
+                x: (5 * root.shake) * root.k * 1px;
+                y: -60 * root.hop * root.k * 1px;
+                transform-origin: { x: (283 - 30) * root.k * 1px, y: (438 - 82) * root.k * 1px };
+                transform-rotation: (root.peck + root.sniff - 5 * root.hop + 2 * root.shake) * 1deg;
+                transform-scale-y: 1 - 0.035 * root.breath - 0.2 * root.squash + 0.05 * root.hop;
+                transform-scale-x: 1 + 0.13 * root.squash - 0.03 * root.hop;
+
+                // the wing on the other side
+                Wing {
+                    width: root.width; height: root.height;
+                    k: root.k;
+                    sx: 292; sy: 226;
+                    swing: 92;
+                    spread: root.spread * 0.94;
+                    lift: root.lift;
+                    lag: root.lag;
+                    arm: #d9cfc6;
+                    halo: root.halo;
+                }
+                // legs: they trail behind in the air
+                Path {
+                    width: root.width; height: root.height;
+                    viewbox-x: 300; viewbox-y: 820; viewbox-width: 4620; viewbox-height: 3620;
+                    commands: "M2640 3860L" + round(2640 - 460 * root.spread) + " " + round(4380 - 140 * root.spread)
+                        + "M3020 3800L" + round(3020 - 500 * root.spread) + " " + round(4380 - 120 * root.spread);
+                    stroke: #e0a63a;
+                    stroke-width: 12 * root.k * 1px;
+                    stroke-line-cap: round;
+                }
+                // tail
                 Path {
                     width: root.width; height: root.height;
                     viewbox-x: 30; viewbox-y: 82; viewbox-width: 462; viewbox-height: 362;
-                    commands: "M338 250a30 34 0 1 0 60 0a30 34 0 1 0-60 0Z";
-                    fill: #e8d3ad;
+                    commands: "M202 292 66 346a17 17 0 0 0 8 33l184-2Z";
+                    fill: #f5efe4;
+                    stroke: #1e1533;
+                    stroke-width: 12 * root.k * 1px;
+                    stroke-line-join: round;
+                }
+                // shaggy nape
+                Path {
+                    width: root.width; height: root.height;
+                    viewbox-x: 30; viewbox-y: 82; viewbox-width: 462; viewbox-height: 362;
+                    commands: "M252 112 182 124 212 142 166 158 206 170 172 190 222 196Z";
+                    fill: #f5efe4;
                     stroke: #1e1533;
                     stroke-width: 9 * root.k * 1px;
+                    stroke-line-join: round;
                 }
-            }
-            // body and head
-            Path {
-                width: root.width; height: root.height;
-                viewbox-x: 30; viewbox-y: 82; viewbox-width: 462; viewbox-height: 362;
-                commands: "M384 190c0-56-42-98-96-98-52 0-88 36-98 88-10 54-34 96-72 140 40 34 92 44 140 30 74-20 126-84 126-160Z";
-                fill: #f5efe4;
-                stroke: #1e1533;
-                stroke-width: 10 * root.k * 1px;
-                stroke-line-join: round;
-            }
-            // flight feathers
-            Path {
-                width: root.width; height: root.height;
-                viewbox-x: 30; viewbox-y: 82; viewbox-width: 462; viewbox-height: 362;
-                commands: "M138 322c34-12 60-30 78-56 28 2 46 14 58 42-28 36-84 44-136 14Z";
-                fill: #1e1533;
-            }
-            Path {
-                width: root.width; height: root.height;
-                viewbox-x: 30; viewbox-y: 82; viewbox-width: 462; viewbox-height: 362;
-                commands: "M150 316c26-6 44-18 58-34";
-                stroke: #f5efe4;
-                stroke-width: 7 * root.k * 1px;
-                stroke-line-cap: round;
-            }
-            // yellow face, beak and dark hooked tip
-            Path {
-                width: root.width; height: root.height;
-                viewbox-x: 30; viewbox-y: 82; viewbox-width: 462; viewbox-height: 362;
-                commands: "M298 138c40-14 80 6 90 38-6 32-40 50-80 40-22-14-30-52-10-78Z";
-                fill: #ffc83d;
-            }
-            Path {
-                width: root.width; height: root.height;
-                viewbox-x: 30; viewbox-y: 82; viewbox-width: 462; viewbox-height: 362;
-                commands: "M382 166 438 172 438 194 382 196Z";
-                fill: #ffc83d;
-                stroke: #ffc83d;
-                stroke-width: 8 * root.k * 1px;
-                stroke-line-join: round;
-            }
-            Path {
-                width: root.width; height: root.height;
-                viewbox-x: 30; viewbox-y: 82; viewbox-width: 462; viewbox-height: 362;
-                commands: "M428 168c18 2 26 14 20 34-6-8-12-12-22-12Z";
-                fill: #1e1533;
-            }
-            // eye
-            Path {
-                width: root.width; height: root.height;
-                viewbox-x: 30; viewbox-y: 82; viewbox-width: 462; viewbox-height: 362;
-                commands: "M308 164a20 20 0 1 0 40 0a20 20 0 1 0-40 0Z";
-                fill: #ffffff;
-            }
-            pupil := Path {
-                width: root.width; height: root.height;
-                x: (Bird.pointer-x < 0 ? 4 : root.dx / root.dist * root.reach) * root.k * 1px;
-                y: (Bird.pointer-x < 0 ? 0 : root.dy / root.dist * root.reach) * root.k * 1px;
-                animate x, y { duration: root.calm ? 0ms : 160ms; easing: ease-out; }
-                viewbox-x: 30; viewbox-y: 82; viewbox-width: 462; viewbox-height: 362;
-                commands: "M318 164a10 10 0 1 0 20 0a10 10 0 1 0-20 0Z";
-                fill: #1e1533;
-            }
-            // lid: hidden (scaleY 0) unless blinking or asleep
-            Rectangle {
-                width: root.width;
-                height: root.height;
-                transform-origin: { x: (328 - 30) * root.k * 1px, y: (142 - 82) * root.k * 1px };
-                transform-scale-y: root.lid;
-                visible: root.lid > 0;
+                // crop: the Recycle Bin. It grows from the side joined to the body.
+                Rectangle {
+                    width: root.width;
+                    height: root.height;
+                    transform-origin: { x: (338 - 30) * root.k * 1px, y: (250 - 82) * root.k * 1px };
+                    transform-scale: root.crop-shown;
+                    Path {
+                        width: root.width; height: root.height;
+                        viewbox-x: 30; viewbox-y: 82; viewbox-width: 462; viewbox-height: 362;
+                        commands: "M338 250a30 34 0 1 0 60 0a30 34 0 1 0-60 0Z";
+                        fill: #e8d3ad;
+                        stroke: #1e1533;
+                        stroke-width: 9 * root.k * 1px;
+                    }
+                }
+                // body and head
                 Path {
                     width: root.width; height: root.height;
                     viewbox-x: 30; viewbox-y: 82; viewbox-width: 462; viewbox-height: 362;
-                    commands: "M306 164a22 22 0 0 1 44 0Z";
+                    commands: "M384 190c0-56-42-98-96-98-52 0-88 36-98 88-10 54-34 96-72 140 40 34 92 44 140 30 74-20 126-84 126-160Z";
+                    fill: #f5efe4;
+                    stroke: #1e1533;
+                    stroke-width: 10 * root.k * 1px;
+                    stroke-line-join: round;
+                }
+                // flight feathers of the folded wing
+                Rectangle {
+                    width: root.width;
+                    height: root.height;
+                    visible: root.spread < 0.35;
+                    Path {
+                        width: root.width; height: root.height;
+                        viewbox-x: 30; viewbox-y: 82; viewbox-width: 462; viewbox-height: 362;
+                        commands: "M138 322c34-12 60-30 78-56 28 2 46 14 58 42-28 36-84 44-136 14Z";
+                        fill: #1e1533;
+                    }
+                    Path {
+                        width: root.width; height: root.height;
+                        viewbox-x: 30; viewbox-y: 82; viewbox-width: 462; viewbox-height: 362;
+                        commands: "M150 316c26-6 44-18 58-34";
+                        stroke: #f5efe4;
+                        stroke-width: 7 * root.k * 1px;
+                        stroke-line-cap: round;
+                    }
+                }
+                // lower half of the beak, behind the upper one: only seen open
+                Rectangle {
+                    width: root.width;
+                    height: root.height;
+                    visible: root.open > 0.02;
+                    transform-origin: { x: (378 - 30) * root.k * 1px, y: (188 - 82) * root.k * 1px };
+                    transform-rotation: 24deg * root.open;
+                    Path {
+                        width: root.width; height: root.height;
+                        viewbox-x: 30; viewbox-y: 82; viewbox-width: 462; viewbox-height: 362;
+                        commands: "M366 182 428 186 420 197 366 202Z";
+                        fill: #e0a63a;
+                        stroke: #e0a63a;
+                        stroke-width: 7 * root.k * 1px;
+                        stroke-line-join: round;
+                    }
+                }
+                // yellow face, beak and dark hooked tip
+                Path {
+                    width: root.width; height: root.height;
+                    viewbox-x: 30; viewbox-y: 82; viewbox-width: 462; viewbox-height: 362;
+                    commands: "M298 138c40-14 80 6 90 38-6 32-40 50-80 40-22-14-30-52-10-78Z";
+                    fill: #ffc83d;
+                }
+                Rectangle {
+                    width: root.width;
+                    height: root.height;
+                    transform-origin: { x: (378 - 30) * root.k * 1px, y: (182 - 82) * root.k * 1px };
+                    transform-rotation: -9deg * root.open;
+                    Path {
+                        width: root.width; height: root.height;
+                        viewbox-x: 30; viewbox-y: 82; viewbox-width: 462; viewbox-height: 362;
+                        commands: "M382 166 438 172 438 194 382 196Z";
+                        fill: #ffc83d;
+                        stroke: #ffc83d;
+                        stroke-width: 8 * root.k * 1px;
+                        stroke-line-join: round;
+                    }
+                    Path {
+                        width: root.width; height: root.height;
+                        viewbox-x: 30; viewbox-y: 82; viewbox-width: 462; viewbox-height: 362;
+                        commands: "M428 168c18 2 26 14 20 34-6-8-12-12-22-12Z";
+                        fill: #1e1533;
+                    }
+                }
+                // eye
+                Path {
+                    width: root.width; height: root.height;
+                    viewbox-x: 30; viewbox-y: 82; viewbox-width: 462; viewbox-height: 362;
+                    commands: "M308 164a20 20 0 1 0 40 0a20 20 0 1 0-40 0Z";
+                    fill: #ffffff;
+                }
+                pupil := Path {
+                    width: root.width; height: root.height;
+                    x: (Bird.pointer-x < 0 ? 4 : root.dx / root.dist * root.reach) * root.k * 1px;
+                    y: (Bird.pointer-x < 0 ? 0 : root.dy / root.dist * root.reach) * root.k * 1px;
+                    animate x, y { duration: root.calm ? 0ms : 160ms; easing: ease-out; }
+                    viewbox-x: 30; viewbox-y: 82; viewbox-width: 462; viewbox-height: 362;
+                    commands: "M318 164a10 10 0 1 0 20 0a10 10 0 1 0-20 0Z";
                     fill: #1e1533;
                 }
-            }
-            // nap line: only while asleep
-            Path {
-                width: root.width; height: root.height;
-                visible: root.asleep;
-                viewbox-x: 30; viewbox-y: 82; viewbox-width: 462; viewbox-height: 362;
-                commands: "M313 162q15 15 30 0";
-                stroke: #ffffff;
-                stroke-width: 9 * root.k * 1px;
-                stroke-line-cap: round;
+                // lid: hidden (scaleY 0) unless blinking or asleep
+                Rectangle {
+                    width: root.width;
+                    height: root.height;
+                    transform-origin: { x: (328 - 30) * root.k * 1px, y: (142 - 82) * root.k * 1px };
+                    transform-scale-y: root.lid;
+                    visible: root.lid > 0;
+                    Path {
+                        width: root.width; height: root.height;
+                        viewbox-x: 30; viewbox-y: 82; viewbox-width: 462; viewbox-height: 362;
+                        commands: "M306 164a22 22 0 0 1 44 0Z";
+                        fill: #1e1533;
+                    }
+                }
+                // nap line: only while asleep
+                Path {
+                    width: root.width; height: root.height;
+                    visible: root.asleep;
+                    viewbox-x: 30; viewbox-y: 82; viewbox-width: 462; viewbox-height: 362;
+                    commands: "M313 162q15 15 30 0";
+                    stroke: #ffffff;
+                    stroke-width: 9 * root.k * 1px;
+                    stroke-line-cap: round;
+                }
+                // the wing on this side, over everything
+                Wing {
+                    width: root.width; height: root.height;
+                    k: root.k;
+                    sx: 236; sy: 250;
+                    spread: root.spread;
+                    lift: root.lift;
+                    lag: root.lag;
+                    halo: root.halo;
+                }
             }
         }
     }
@@ -368,6 +549,14 @@ export global Voice {
         return false;
     }
 
+    // Long searches: the bird leaves the perch and circles over the platter.
+    pure public function page-soars(page: int) -> bool {
+        if page == 0 { return Space.state == 1; }
+        if page == 2 { return Programs.state == 4; }
+        if page == 4 { return Dupes.state == 1; }
+        return false;
+    }
+
     // Eating in place (things that go in one batch): pecks every 620 ms.
     pure public function page-munches(page: int) -> bool {
         if page == 0 { return Space.trashing; }
@@ -392,39 +581,29 @@ export global Voice {
     }
 }
 
-/// The lilac band at the top of every page: the bird, its voice and a short hint.
+/// The lilac band at the top of every page: a place for the bird to land, its
+/// voice and a short hint. The bird itself is drawn by the `Stage`.
 export component Perch inherits Rectangle {
     in property <int> page;
     in property <string> hint;
-    // While the bird is out foraging, the perch is empty.
-    in property <bool> away;
+    // Height of the window: the bird never takes more than its share.
+    in property <length> room;
     out property <bool> rest: Voice.page-rests(root.page);
-    out property <length> bird-x: bird.absolute-position.x;
-    out property <length> bird-y: bird.absolute-position.y;
-    out property <length> bird-width: bird.width;
+    // Where the bird stands, in window coordinates.
+    out property <length> bird-x: self.absolute-position.x + root.pad-left;
+    out property <length> bird-y: self.absolute-position.y + root.height - root.bird-height + 1px;
+    out property <length> bird-width: root.rest ? clamp(min(root.width * 0.38, root.room * 0.46), 200px, 400px) : 156px;
+    property <length> bird-height: root.bird-width * 362 / 462;
 
     background: Theme.lilac;
     // Text on the lilac band is always ink, in light and dark mode. Placed by
     // hand: the bird's size follows the band's width.
-    property <length> pad-left: root.rest ? 40px : 28px;
-    property <length> gap: root.rest ? 22px : 14px;
-    property <length> pad-bottom: root.rest ? 46px : 18px;
-    property <length> text-x: root.pad-left + bird.width + root.gap;
-    height: max(bird.height + (root.rest ? 36px : 14px), words.preferred-height + root.pad-bottom + 20px);
+    property <length> pad-left: root.rest ? 32px : 22px;
+    property <length> gap: root.rest ? 20px : 16px;
+    property <length> pad-bottom: root.rest ? 46px : 24px;
+    property <length> text-x: root.pad-left + root.bird-width + root.gap;
+    height: max(root.bird-height + (root.rest ? 34px : 12px), words.preferred-height + root.pad-bottom + 20px);
 
-    bird := Alimoche {
-        x: root.pad-left;
-        y: root.height - self.height + 1px;
-        width: root.rest ? clamp(root.width * 0.3, 190px, 300px) : 104px;
-        visible: !root.away;
-        asleep: Bird.asleep;
-        sniffing: Voice.page-sniffs(root.page);
-        munching: Voice.page-munches(root.page);
-        nervous: Bird.nervous;
-        crop: Bird.crop;
-        pecks: Bird.bites;
-        cheers: Bird.cheers;
-    }
     words := VerticalLayout {
         x: root.text-x;
         y: root.height - self.height - root.pad-bottom;
@@ -434,7 +613,7 @@ export component Perch inherits Rectangle {
         Text {
             text: Voice.page-voice(root.page);
             color: Theme.ink;
-            font-size: root.rest ? clamp(root.width * 0.072, 42px, 76px) : 28px;
+            font-size: root.rest ? clamp(root.width * 0.066, 40px, 72px) : 30px;
             font-weight: 800;
             letter-spacing: root.rest ? -0.035 * self.font-size : -0.02 * self.font-size;
             wrap: word-wrap;
@@ -449,97 +628,62 @@ export component Perch inherits Rectangle {
     }
 }
 
-/// The bird walking from leftover to leftover. It covers the page area and
-/// lets every click through.
-export component Forager inherits Rectangle {
-    in property <bool> here; // the foraging page is on screen
-    in property <length> home-x;
-    in property <length> home-y;
-    in property <length> home-width;
-    out property <bool> away: root.out;
+/// What a long search shows instead of a spinner: a platter turning on the
+/// floor. The bird comes and circles over it.
+export component Platter inherits Rectangle {
+    width: 300px;
+    height: 210px;
+    accessible-role: progress-indicator;
 
-    property <bool> out: false;
-    property <bool> returning: false;
-    property <bool> moving: false;
-    property <bool> foraging: Bird.foraging && !Bird.calm;
-    property <length> goal-x: Bird.target-x;
-    property <length> goal-y: Bird.target-y;
-
-    // Where the bird stands, in local coordinates: its beak tip touches the goal.
-    property <length> size: 84px;
-    property <length> stand-x: root.goal-x - self.absolute-position.x - walker.width * (448 - 30) / 462 + 6px;
-    property <length> stand-y: clamp(root.goal-y - self.absolute-position.y - walker.height * (184 - 82) / 362, 0px, max(0px, root.height - walker.height));
-    property <length> perch-x: root.home-x - self.absolute-position.x + (root.home-width - root.size) / 2;
-    property <length> perch-y: root.home-y - self.absolute-position.y + root.home-width * 362 / 462 - root.size * 362 / 462;
-
-    changed foraging => {
-        if root.foraging {
-            root.returning = false;
-            root.out = true;
-            walker.x = root.perch-x;
-            walker.y = root.perch-y;
-        } else if root.out {
-            // The gulp (crop back to size), then turn round and walk home.
-            gulp.running = true;
-        }
-    }
-    changed goal-y => { if root.foraging { root.go(root.stand-x, root.stand-y); } }
-    changed goal-x => { if root.foraging { root.go(root.stand-x, root.stand-y); } }
-
-    function go(x: length, y: length) {
-        walker.x = x;
-        walker.y = y;
-        root.moving = true;
-        arrive.running = false;
-        arrive.running = true;
-    }
-
-    gulp := Timer {
-        interval: 260ms;
-        running: false;
-        triggered => {
-            self.running = false;
-            root.returning = true;
-            root.go(root.perch-x, root.perch-y);
-        }
-    }
-    arrive := Timer {
-        interval: 480ms;
-        running: false;
-        triggered => {
-            self.running = false;
-            root.moving = false;
-            if root.returning {
-                root.returning = false;
-                root.out = false;
-                if Bird.proud { Bird.cheers += 1; }
-            }
+    property <int> page: Nav.page;
+    property <length> cx: self.absolute-position.x + self.width / 2;
+    property <length> cy: self.absolute-position.y + self.height - 48px;
+    changed page => { root.tell(); }
+    changed cx => { root.tell(); }
+    changed cy => { root.tell(); }
+    init => { root.tell(); }
+    // Pages stay alive out of sight: only the one on screen may call the bird.
+    function tell() {
+        if Voice.page-soars(Nav.page) && root.cy > 0 && root.visible {
+            Bird.soar-x = root.cx;
+            Bird.soar-y = root.cy;
         }
     }
 
-    walker := Alimoche {
-        width: root.size;
-        visible: root.out && root.here;
-        animate x, y { duration: 480ms; easing: cubic-bezier(0.23, 1, 0.32, 1); }
-        walking: root.moving;
-        nervous: Bird.nervous;
-        facing-left: root.returning;
-        crop: Bird.crop;
-        pecks: Bird.bites;
-        cheers: 0;
-    }
+    property <float> spin: Bird.calm ? 0 : mod(animation-tick() / 1ms, 9000) / 9000;
 
-    // The morsel: the size that was just eaten flies into the beak.
-    property <float> bite-p: Bird.bites;
-    animate bite-p { duration: 340ms; easing: linear; }
-    property <float> bite: root.bite-p - floor(root.bite-p);
-    if root.out && root.here && root.bite > 0 && Bird.morsel != "": Text {
-        text: Bird.morsel;
-        font-size: 15px;
-        font-weight: 700;
-        color: Theme.text;
-        x: walker.x + walker.width * (448 - 30) / 462 + (1 - Ease.out(root.bite)) * 40px;
-        y: walker.y + walker.height * 0.3 - self.height / 2;
-        opacity: 1 - root.bite;
+    Rectangle {
+        width: 260px;
+        height: 260px;
+        x: (root.width - self.width) / 2;
+        y: root.height - 48px - self.height / 2;
+        transform-origin: { x: self.width / 2, y: self.height / 2 };
+        transform-scale-y: 0.34;
+        Rectangle {
+            background: Theme.soft;
+            border-radius: self.width / 2;
+        }
+        // Three rings of segments, each at its own pace, like the ring chart.
+        for ring[i] in [
+            { d: "M130 14A116 116 0 0 1 246 130M130 246A116 116 0 0 1 29.5 188", w: 20, turns: 1, c: Theme.lilac-deep },
+            { d: "M46 130A84 84 0 0 1 172 57.300M214 130A84 84 0 0 1 130 214", w: 20, turns: -2, c: Theme.legs },
+            { d: "M130 78A52 52 0 0 1 130 182", w: 20, turns: 3, c: Theme.lilac },
+        ]: Path {
+            width: 260px;
+            height: 260px;
+            viewbox-width: 260;
+            viewbox-height: 260;
+            commands: ring.d;
+            stroke: ring.c;
+            stroke-width: ring.w * 1px;
+            transform-origin: { x: 130px, y: 130px };
+            transform-rotation: root.spin * ring.turns * 360deg;
+        }
+        Rectangle {
+            width: 56px;
+            height: 56px;
+            border-radius: 28px;
+            background: Theme.card;
+        }
     }
 }
