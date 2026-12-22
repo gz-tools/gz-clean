@@ -61,6 +61,39 @@ fn wide(s: &str) -> Vec<u16> {
     s.encode_utf16().chain(std::iter::once(0)).collect()
 }
 
+/// Paints Windows' title bar (caption, its text and the window border) so it
+/// matches the lilac frame of the app. Only Windows 11 honours it; older
+/// versions ignore the request and keep their own title bar.
+pub fn tint_title_bar(hwnd: isize, caption: (u8, u8, u8), text: (u8, u8, u8)) {
+    #[cfg(windows)]
+    {
+        use windows::Win32::Foundation::{COLORREF, HWND};
+        use windows::Win32::Graphics::Dwm::{
+            DwmSetWindowAttribute, DWMWA_BORDER_COLOR, DWMWA_CAPTION_COLOR, DWMWA_TEXT_COLOR,
+        };
+        let colorref = |(r, g, b): (u8, u8, u8)| COLORREF(r as u32 | (g as u32) << 8 | (b as u32) << 16);
+        let hwnd = HWND(hwnd as *mut _);
+        for (attr, color) in [
+            (DWMWA_CAPTION_COLOR, colorref(caption)),
+            (DWMWA_BORDER_COLOR, colorref(caption)),
+            (DWMWA_TEXT_COLOR, colorref(text)),
+        ] {
+            unsafe {
+                let _ = DwmSetWindowAttribute(
+                    hwnd,
+                    attr,
+                    &color as *const COLORREF as *const _,
+                    std::mem::size_of::<COLORREF>() as u32,
+                );
+            }
+        }
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = (hwnd, caption, text);
+    }
+}
+
 /// Moves files and folders to the Recycle Bin. Windows asks the user before
 /// permanently deleting something too large for the Recycle Bin.
 pub fn recycle(paths: &[PathBuf]) -> io::Result<()> {

@@ -145,8 +145,9 @@ pub fn hit_test(segments: &[Segment], x: f32, y: f32) -> Hit {
 
 /// Well separated hues for the first ring (degrees). The biggest folder gets
 /// the app's lilac and the next one the ochre of the vulture's legs; the rest
-/// keep their distance so neighbouring segments never look alike.
-const HUES: [f32; 10] = [252.0, 38.0, 165.0, 335.0, 205.0, 15.0, 100.0, 290.0, 185.0, 55.0];
+/// keep their distance so neighbouring segments never look alike. No greens:
+/// everything stays among the plumage's lilacs, pinks and warm tones.
+const HUES: [f32; 10] = [252.0, 38.0, 320.0, 205.0, 345.0, 275.0, 15.0, 230.0, 52.0, 298.0];
 
 /// Color of a segment: the hue comes from its first-ring ancestor; deeper
 /// rings get lighter. Files are slightly less saturated than folders.

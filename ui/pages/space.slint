@@ -153,14 +153,25 @@ component EntryRow inherits Rectangle {
     in property <bool> selected;
     callback clicked;
     callback double-clicked;
+    callback trash();
+    in property <bool> busy;
     height: 52px;
     border-radius: 6px;
     background: root.selected ? Theme.subtle-hover : touch.has-hover ? Theme.subtle : transparent;
     property <bool> is-dir: Space.entries[root.index].is-dir;
 
+    // Under the content, so the trash button on top gets its own clicks.
+    touch := TouchArea {
+        clicked => { root.clicked(); }
+        double-clicked => { root.double-clicked(); }
+        changed has-hover => {
+            Space.entry-hover(self.has-hover ? Space.entries[root.index].id : -1);
+        }
+    }
+
     HorizontalLayout {
         padding-left: 10px;
-        padding-right: 10px;
+        padding-right: 4px;
         spacing: 10px;
         Rectangle {
             width: 4px;
@@ -215,13 +226,14 @@ component EntryRow inherits Rectangle {
                 }
             }
         }
-    }
-
-    touch := TouchArea {
-        clicked => { root.clicked(); }
-        double-clicked => { root.double-clicked(); }
-        changed has-hover => {
-            Space.entry-hover(self.has-hover ? Space.entries[root.index].id : -1);
+        // Delete it right here, without opening anything first.
+        IconButton {
+            icon: Icons.trash;
+            tooltip: @tr("Move to Recycle Bin");
+            enabled: !root.busy;
+            tint: touch.has-hover || root.selected ? Theme.danger : Theme.text3;
+            cross-axis-self-alignment: center;
+            clicked => { root.trash(); }
         }
     }
 }
@@ -465,7 +477,16 @@ export component SpacePage inherits Rectangle {
                         for e[i] in Space.entries: EntryRow {
                             index: i;
                             selected: Space.selected == i;
-                            clicked => { Space.selected = i; }
+                            busy: Space.trashing;
+                            clicked => {
+                                Space.selected = i;
+                                keys.focus();
+                            }
+                            trash => {
+                                Space.selected = i;
+                                keys.focus();
+                                root.confirm-trash = true;
+                            }
                             double-clicked => {
                                 if e.is-dir {
                                     Space.open-entry(e.id);
@@ -505,12 +526,26 @@ export component SpacePage inherits Rectangle {
                                 text: @tr("Delete");
                                 icon: Icons.trash;
                                 colorize-icon: true;
+                                enabled: !Space.trashing;
                                 clicked => { root.confirm-trash = true; }
                             }
                         }
                     }
                 }
             }
+        }
+    }
+
+    // The Delete key asks to delete the selected row.
+    keys := FocusScope {
+        width: 0;
+        height: 0;
+        key-pressed(e) => {
+            if e.text == Key.Delete && Space.state == 2 && !Space.trashing && Space.selected >= 0 && Space.selected < Space.entries.length {
+                root.confirm-trash = true;
+                return accept;
+            }
+            return reject;
         }
     }
 
