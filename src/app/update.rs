@@ -126,14 +126,16 @@ fn fetch(app: &AppWindow, rel: Release) {
     });
 }
 
-/// Never in the middle of a clean, an uninstall or a scan: waits until the
-/// bird has nothing to do.
+/// Never in the middle of a clean, an uninstall or a scan, nor while the
+/// leftovers of an uninstall are waiting for an answer: waits until the bird
+/// has nothing to do.
 fn install_when_idle(app: &AppWindow, file: std::path::PathBuf, version: String) {
     let w = app.as_weak();
     with(|s| {
         s.idle.start(TimerMode::Repeated, IDLE_POLL, move || {
             let Some(app) = w.upgrade() else { return };
-            if app.global::<Voice>().invoke_busy() || app.global::<Bird>().get_foraging() {
+            let voice = app.global::<Voice>();
+            if voice.invoke_busy() || voice.invoke_reviewing() || app.global::<Bird>().get_foraging() {
                 return;
             }
             with(|s| s.idle.stop());

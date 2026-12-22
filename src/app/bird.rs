@@ -265,17 +265,20 @@ pub fn bite(app: &AppWindow, count: usize, morsel: &str) {
     b.set_crop((b.get_crop() + step).min(FULL_CROP));
 }
 
-/// Done: gulp, turn round, hop home and jump for joy (the forager does the
-/// walk and the jump). `text` is what it says; `None` keeps the page's voice.
+/// Done: gulp, turn round and hop home (the forager does the walk). With a
+/// `text` it says it and jumps for joy; `None`, when there is nothing to
+/// celebrate, keeps the page's voice.
 pub fn come_home(app: &AppWindow, page: i32, text: Option<String>) {
     let b = app.global::<Bird>();
     b.set_crop(1.0);
     let was_out = b.get_foraging();
+    let proud = text.is_some();
+    b.set_proud(proud);
     b.set_foraging(false);
     if let Some(text) = text {
         quip(app, page, text);
     }
-    if !was_out {
+    if proud && !was_out {
         b.set_cheers(b.get_cheers() + 1);
     }
 }

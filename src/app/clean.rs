@@ -97,6 +97,7 @@ fn update_total(app: &AppWindow) {
     let g = app.global::<Clean>();
     g.set_total(fmt::size(total).into());
     g.set_can_clean(total > 0);
+    g.set_any_found(with(|s| s.sizes.iter().flatten().any(|&n| n > 0)));
 }
 
 pub fn analyze(app: &AppWindow) {

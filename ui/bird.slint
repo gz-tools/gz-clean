@@ -33,6 +33,8 @@ export global Bird {
     // centre-left of the item being eaten, in window coordinates.
     in property <bool> foraging;
     in property <int> forage-page: -1;
+    // The job went well: jump for joy when back on the perch.
+    in property <bool> proud: true;
     in-out property <length> target-x;
     in-out property <length> target-y;
     in-out property <string> morsel;
@@ -320,7 +322,8 @@ export global Voice {
             if Clean.state == 0 { return @tr("Anything left over here?"); }
             if Clean.state == 1 { return @tr("Sniffing for leftovers…"); }
             if Clean.state == 3 { return @tr("Yum…"); }
-            return Clean.can-clean ? @tr("I smell {} of leftovers", Clean.total) : @tr("Not a crumb left here");
+            if Clean.can-clean { return @tr("I smell {} of leftovers", Clean.total); }
+            return Clean.any-found ? @tr("What shall I clear away?") : @tr("Not a crumb left here");
         }
         if page == 2 {
             if Programs.state == 0 { return @tr("Sniffing out programs…"); }
@@ -328,6 +331,7 @@ export global Voice {
             if Programs.state == 2 {
                 if Programs.ask-no-restore { return @tr("No backup this time?"); }
                 if Programs.restoring { return @tr("First, a backup just in case"); }
+                if !Programs.working { return @tr("I'm done here"); }
                 return @tr("Yum… ({} of {})", min(Programs.queue.length, round(Programs.progress * Programs.queue.length) + 1), Programs.queue.length);
             }
             if Programs.state == 3 { return Programs.working ? @tr("Yum…") : @tr("I smell {} of leftovers", Programs.leftovers-size); }
@@ -350,7 +354,7 @@ export global Voice {
     // Nothing to do on this page: the bird and its sentence take the stage.
     pure public function page-rests(page: int) -> bool {
         if page == 0 { return Space.state == 0; }
-        if page == 1 { return Clean.state == 0 || (Clean.state == 2 && !Clean.can-clean); }
+        if page == 1 { return Clean.state == 0 || (Clean.state == 2 && !Clean.any-found); }
         if page == 4 { return Dupes.state == 0 || (Dupes.state == 2 && Dupes.rows.length == 0); }
         return false;
     }
@@ -379,6 +383,12 @@ export global Voice {
         return Space.state == 1 || Space.trashing || Clean.state == 1 || Clean.state == 3
             || Programs.state == 4 || Programs.working
             || Startup.loading || Dupes.state == 1 || Dupes.state == 3;
+    }
+
+    // The result of an uninstall is on screen and closing the app would lose
+    // it: the leftovers could not be found again.
+    pure public function reviewing() -> bool {
+        return Programs.state == 2 || Programs.state == 3;
     }
 }
 
@@ -502,7 +512,7 @@ export component Forager inherits Rectangle {
             if root.returning {
                 root.returning = false;
                 root.out = false;
-                Bird.cheers += 1;
+                if Bird.proud { Bird.cheers += 1; }
             }
         }
     }

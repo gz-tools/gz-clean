@@ -58,6 +58,9 @@ msgstr "Olfateando restos…"
 msgid "I smell {} of leftovers"
 msgstr "Huelo {} de restos"
 
+msgid "What shall I clear away?"
+msgstr "¿Qué recojo?"
+
 msgid "Not a crumb left here"
 msgstr "Aquí no queda ni una miga"
 
@@ -69,6 +72,9 @@ msgstr "¿Sin copia esta vez?"
 
 msgid "First, a backup just in case"
 msgstr "Antes, una copia por si acaso"
+
+msgid "I'm done here"
+msgstr "Aquí ya he terminado"
 
 msgid "Yum… ({} of {})"
 msgstr "Ñam… ({} de {})"

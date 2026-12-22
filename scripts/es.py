@@ -131,6 +131,8 @@ ES = {
     "Anything left over here?": "¿Sobra algo por aquí?",
     "Sniffing for leftovers…": "Olfateando restos…",
     "I smell {} of leftovers": "Huelo {} de restos",
+    "What shall I clear away?": "¿Qué recojo?",
+    "I'm done here": "Aquí ya he terminado",
     "Not a crumb left here": "Aquí no queda ni una miga",
     "Sniffing out programs…": "Olfateando programas…",
     "No backup this time?": "¿Sin copia esta vez?",

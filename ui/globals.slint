@@ -94,7 +94,9 @@ export global Clean {
     // 0 = not analyzed, 1 = analyzing, 2 = ready, 3 = cleaning
     in property <int> state;
     in property <string> total;
+    // Something is selected / there is something, selected or not.
     in property <bool> can-clean;
+    in property <bool> any-found;
     // Row being cleaned right now (-1 = none): the bird walks to it.
     in property <int> current: -1;
     in property <string> message;
