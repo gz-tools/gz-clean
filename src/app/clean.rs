@@ -160,7 +160,8 @@ fn clean(app: &AppWindow) {
     let count = selected.len() * NIBBLES as usize;
     let w = app.as_weak();
     std::thread::spawn(move || {
-        let mut freed = 0u64;
+        // Old downloads only move to the Recycle Bin: their space is not free yet.
+        let (mut freed, mut moved, mut skipped) = (0u64, 0u64, 0u64);
         for (i, id) in selected {
             let started = std::time::Instant::now();
             let _ = w.upgrade_in_event_loop(move |app| {
@@ -169,8 +170,13 @@ fn clean(app: &AppWindow) {
                 set_row(&g.get_items(), i, |it| it.busy = true);
             });
             let got = cleaner::clean(id);
-            freed += got;
             let left = cleaner::measure(id);
+            if id == Id::OldDownloads {
+                moved += got;
+            } else {
+                freed += got;
+            }
+            skipped += left;
             bird::pace(started, bird::HOP);
             let _ = w.upgrade_in_event_loop(move |app| {
                 with(|s| s.sizes[i] = Some(left));
@@ -209,24 +215,62 @@ fn clean(app: &AppWindow) {
                     }
                 })
             });
-            bird::come_home(&app, bird::CLEAN, (freed > 0).then(|| bird::ate(&fmt::size(freed))));
-            g.set_message_kind(1);
-            g.set_message(
-                format!(
-                    "{} {}. {}",
-                    tx("Done! You freed", "Â¡Listo! Liberaste"),
-                    fmt::size(freed),
-                    tx("Files in use by open programs were skipped.", "Se omitieron los archivos que usan programas abiertos.")
-                )
-                .into(),
-            );
+            bird::come_home(&app, bird::CLEAN, (freed + moved > 0).then(|| bird::ate(&fmt::size(freed + moved))));
+            g.set_message_kind(if freed + moved > 0 { 1 } else { 2 });
+            g.set_message(result_message(freed, moved, skipped).into());
         });
     });
 }
 
+fn result_message(freed: u64, moved: u64, skipped: u64) -> String {
+    let mut parts = Vec::new();
+    if freed > 0 {
+        parts.push(format!("{} {}.", tx("Done! You freed", "¡Listo! Has liberado"), fmt::size(freed)));
+    }
+    if moved > 0 {
+        parts.push(format!(
+            "{} {}",
+            fmt::size(moved),
+            tx(
+                "of old downloads went to the Recycle Bin: empty it to get that space back.",
+                "de descargas antiguas están en la Papelera: vacíala para recuperar ese espacio."
+            )
+        ));
+    }
+    if parts.is_empty() {
+        parts.push(tx("Nothing could be deleted.", "No se pudo borrar nada.").into());
+    }
+    if skipped > 0 {
+        parts.push(tx("Files in use by open programs were skipped.", "Se omitieron los archivos que usan programas abiertos.").into());
+    }
+    parts.join(" ")
+}
+
 pub fn relocalize(app: &AppWindow) {
-    let state = app.global::<Clean>().get_state();
-    if state != 1 && state != 3 {
-        rebuild(app);
+    let g = app.global::<Clean>();
+    g.set_message("".into());
+    // Row by row, so that it also works in the middle of a clean.
+    let items = g.get_items();
+    for (i, id) in ALL.iter().enumerate() {
+        let size = with(|s| s.sizes[i]);
+        set_row(&items, i, |it| {
+            it.name = id.name().into();
+            it.description = id.description().into();
+            it.size = size.map(fmt::size).unwrap_or_default().into();
+        });
+    }
+    update_total(app);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::result_message;
+
+    #[test]
+    fn result_says_what_happened() {
+        // Only what does not depend on the language, which other tests change.
+        assert_ne!(result_message(0, 0, 5), result_message(0, 0, 0));
+        assert!(result_message(1024, 0, 0).contains("1 KB"));
+        assert!(!result_message(0, 2048, 0).starts_with(['D', '¡']));
     }
 }

@@ -294,20 +294,21 @@ fn update_summary(app: &AppWindow) {
     g.set_fast_method(fast);
     g.set_method(if fast { tx("Fast scan (MFT)", "Análisis rápido (MFT)") } else { tx("Standard scan", "Análisis normal") }.into());
     g.set_summary(
-        format!("{} {} · {}", fmt::count(files as u64), tx("files", "archivos"), fmt::duration(seconds)).into(),
+        format!("{} · {}", files_label(files), fmt::duration(seconds)).into(),
     );
 }
 
+fn files_label(n: u32) -> String {
+    fmt::counted(n as u64, tx("file", "archivo"), tx("files", "archivos"))
+}
+
+/// Share of the folder being looked at and, for folders, how many files.
 fn detail_for(tree: &Tree, node: u32, parent_size: u64) -> String {
+    let share = fmt::percent(tree.size(node) as f64 / parent_size.max(1) as f64);
     if tree.is_dir(node) {
-        let n = tree.files(node);
-        if n == 1 {
-            tx("1 file", "1 archivo").to_string()
-        } else {
-            format!("{} {}", fmt::count(n as u64), tx("files", "archivos"))
-        }
+        format!("{share} · {}", files_label(tree.files(node)))
     } else {
-        fmt::percent(tree.size(node) as f64 / parent_size.max(1) as f64)
+        share
     }
 }
 
@@ -391,7 +392,7 @@ fn reset_center(app: &AppWindow) {
     let info = with(|s| {
         let t = s.tree.as_ref()?;
         let name = if s.focus == t.root() { t.path(s.focus).display().to_string() } else { t.name(s.focus).to_string() };
-        Some((name, fmt::size(t.size(s.focus)), detail_for(t, s.focus, t.size(s.focus))))
+        Some((name, fmt::size(t.size(s.focus)), files_label(t.files(s.focus))))
     });
     if let Some((name, size, detail)) = info {
         g.set_center_title(name.into());
@@ -417,12 +418,7 @@ fn set_hover(app: &AppWindow, idx: Option<usize>) {
             let info = with(|s| {
                 let t = s.tree.as_ref()?;
                 let node = s.segments.get(i)?.node;
-                let pct = fmt::percent(t.size(node) as f64 / t.size(s.focus).max(1) as f64);
-                let detail = if t.is_dir(node) {
-                    format!("{pct} · {}", detail_for(t, node, 0))
-                } else {
-                    pct
-                };
+                let detail = detail_for(t, node, t.size(s.focus));
                 Some((t.name(node).to_string(), fmt::size(t.size(node)), detail))
             });
             if let Some((name, size, detail)) = info {
@@ -483,15 +479,16 @@ fn trash(app: &AppWindow, id: u32) {
 }
 
 pub fn relocalize(app: &AppWindow) {
+    app.global::<Space>().set_message("".into());
     refresh_drives(app);
     if with(|s| s.tree.is_some()) {
         update_summary(app);
-        let f = with(|s| s.focus);
-        set_focus(app, f);
+        recolor(app);
     }
 }
 
-/// Recomputes colors after a theme change.
+/// Rebuilds the chart and the list, keeping the selection (after a change of
+/// theme or language).
 pub fn recolor(app: &AppWindow) {
     if with(|s| s.tree.is_some()) && app.global::<Space>().get_state() == 2 {
         let selected = app.global::<Space>().get_selected();

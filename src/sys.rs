@@ -122,10 +122,10 @@ pub fn recycle(paths: &[PathBuf]) -> io::Result<()> {
         };
         let code = unsafe { SHFileOperationW(&mut op) };
         if code != 0 {
-            return Err(io::Error::other(format!("SHFileOperation error {code:#x}")));
+            return Err(io::Error::other(format!("{} {code:#x}", crate::i18n::tx("Windows error", "error de Windows"))));
         }
         if op.fAnyOperationsAborted.as_bool() {
-            return Err(io::Error::new(io::ErrorKind::Interrupted, "cancelled"));
+            return Err(io::Error::new(io::ErrorKind::Interrupted, crate::i18n::tx("cancelled", "cancelado")));
         }
         Ok(())
     }

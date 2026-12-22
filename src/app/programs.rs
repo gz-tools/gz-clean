@@ -48,6 +48,7 @@ pub fn init(app: &AppWindow) {
     let w = app.as_weak();
     g.on_refresh(move || {
         if let Some(app) = w.upgrade() {
+            app.global::<Programs>().set_message("".into());
             load(&app);
         }
     });
@@ -180,6 +181,9 @@ pub fn load(app: &AppWindow) {
         let quiet: Vec<bool> = all.iter().map(uninstall::supports_quiet).collect();
         let list = all.clone();
         let _ = w.upgrade_in_event_loop(move |app| {
+            if with(|s| s.generation) != generation {
+                return;
+            }
             with(|s| {
                 s.all = all;
                 s.quiet = quiet;
@@ -276,7 +280,7 @@ fn program_item(s: &State, i: usize) -> ProgramItem {
         publisher: p.publisher.clone().into(),
         version: p.version.clone().into(),
         size: if p.size > 0 { fmt::size(p.size) } else { String::new() }.into(),
-        date: p.install_date.clone().into(),
+        date: fmt::show_date(&p.install_date).into(),
         has_icon: icon.is_some(),
         icon: icon.unwrap_or_default(),
         initial: initial(&p.name),
@@ -322,7 +326,11 @@ fn rebuild(app: &AppWindow) {
     });
     g.set_items(model(items));
     let label = if shown == count {
-        format!("{} {}", fmt::count(count as u64), tx("programs installed", "programas instalados"))
+        fmt::counted(
+            count as u64,
+            tx("program installed", "programa instalado"),
+            tx("programs installed", "programas instalados"),
+        )
     } else {
         format!("{} {} {}", fmt::count(shown as u64), tx("of", "de"), fmt::count(count as u64))
     };
@@ -464,7 +472,7 @@ fn start_uninstall(app: &AppWindow) {
                 Outcome::Failed(e) => (4, format!("{} {e}", tx("Error:", "Error:"))),
                 Outcome::NoUninstaller => (
                     3,
-                    tx("No uninstaller: I'll remove what's left of it", "Sin desinstalador: quito lo que queda de él").into(),
+                    tx("No uninstaller: looking for what is left of it", "Sin desinstalador: se busca lo que queda de él").into(),
                 ),
             };
             match outcome {
@@ -520,8 +528,8 @@ fn start_uninstall(app: &AppWindow) {
             g.set_working(false);
             g.set_stuck_count(stuck_count);
             let summary = format!(
-                "{ok} {}{}",
-                tx("uninstalled", "desinstalados"),
+                "{}{}",
+                fmt::counted(ok as u64, tx("uninstalled", "desinstalado"), tx("uninstalled", "desinstalados")),
                 if failed > 0 { format!(", {failed} {}", tx("with problems", "con problemas")) } else { String::new() }
             );
             let done = (ok > 0).then(|| fewer_programs(ok));
@@ -601,6 +609,19 @@ fn force(app: &AppWindow) {
     });
 }
 
+/// Size of several leftovers, without counting a folder twice when its parent
+/// folder is also there.
+fn total_size(items: &[Leftover]) -> u64 {
+    items
+        .iter()
+        .filter(|l| {
+            let leftovers::Target::Path(p) = &l.target else { return true };
+            !items.iter().any(|o| matches!(&o.target, leftovers::Target::Path(op) if op != p && p.starts_with(op)))
+        })
+        .map(|l| l.size)
+        .sum()
+}
+
 fn rebuild_leftovers(app: &AppWindow) {
     let (items, total) = with(|s| {
         let items: Vec<LeftoverItem> = s
@@ -624,17 +645,7 @@ fn rebuild_leftovers(app: &AppWindow) {
                 checked: *c,
             })
             .collect();
-        // Don't count a folder twice when its parent folder is also listed.
-        let total = s
-            .leftovers
-            .iter()
-            .filter(|l| {
-                let leftovers::Target::Path(p) = &l.target else { return true };
-                !s.leftovers.iter().any(|o| matches!(&o.target, leftovers::Target::Path(op) if op != p && p.starts_with(op)))
-            })
-            .map(|l| l.size)
-            .sum::<u64>();
-        (items, total)
+        (items, total_size(&s.leftovers))
     });
     let g = app.global::<Programs>();
     let n = items.len();
@@ -642,8 +653,8 @@ fn rebuild_leftovers(app: &AppWindow) {
     g.set_leftovers_size(fmt::size(total).into());
     g.set_leftovers_summary(
         format!(
-            "{n} {} · {}. {}",
-            tx("items", "elementos"),
+            "{} · {}. {}",
+            fmt::counted(n as u64, tx("item", "elemento"), tx("items", "elementos")),
             fmt::size(total),
             tx("The safe ones are already selected.", "Los seguros ya están seleccionados.")
         )
@@ -660,7 +671,7 @@ fn update_leftover_count(app: &AppWindow) {
 fn delete_leftovers(app: &AppWindow) {
     let items: Vec<Leftover> =
         with(|s| s.leftovers.iter().zip(&s.left_checked).filter(|(_, c)| **c).map(|(l, _)| l.clone()).collect());
-    let size: u64 = items.iter().map(|l| l.size).sum();
+    let size = total_size(&items);
     let g = app.global::<Programs>();
     g.set_working(true);
     bird::chew(app);
@@ -680,20 +691,18 @@ fn delete_leftovers(app: &AppWindow) {
                 errors.is_empty().then(|| if size > 0 { bird::ate(&fmt::size(size)) } else { fewer_leftovers(ok) }),
             );
             let g = app.global::<Programs>();
+            let removed = fmt::counted(ok as u64, tx("leftover deleted", "resto borrado"), tx("leftovers deleted", "restos borrados"));
             if errors.is_empty() {
                 g.set_message_kind(1);
-                g.set_message(format!("{ok} {}", tx("leftovers removed.", "restos eliminados.")).into());
+                g.set_message(format!("{removed}.").into());
             } else {
                 g.set_message_kind(2);
-                g.set_message(
-                    format!(
-                        "{ok} {} {} {}",
-                        tx("leftovers removed,", "restos eliminados,"),
-                        errors.len(),
-                        tx("could not be removed (they may be in use).", "no se pudieron eliminar (puede que estén en uso).")
-                    )
-                    .into(),
+                let kept = fmt::counted(
+                    errors.len() as u64,
+                    tx("could not be deleted (it may be in use)", "no se pudo borrar (puede que esté en uso)"),
+                    tx("could not be deleted (they may be in use)", "no se pudieron borrar (puede que estén en uso)"),
                 );
+                g.set_message(format!("{removed}, {kept}.").into());
             }
         });
     });
@@ -710,9 +719,11 @@ fn fewer_programs(n: usize) -> String {
 }
 
 fn fewer_leftovers(n: usize) -> String {
-    match crate::i18n::lang() {
-        crate::i18n::Lang::Es => format!("¡{n} restos menos! Qué rico"),
-        crate::i18n::Lang::En => format!("{n} fewer leftovers! Yum"),
+    match (crate::i18n::lang(), n) {
+        (crate::i18n::Lang::Es, 1) => "¡Un resto menos! Qué rico".into(),
+        (crate::i18n::Lang::Es, n) => format!("¡{n} restos menos! Qué rico"),
+        (crate::i18n::Lang::En, 1) => "One leftover less! Yum".into(),
+        (crate::i18n::Lang::En, n) => format!("{n} fewer leftovers! Yum"),
     }
 }
 
@@ -731,6 +742,7 @@ fn back_to_list(app: &AppWindow) {
 }
 
 pub fn relocalize(app: &AppWindow) {
+    app.global::<Programs>().set_message("".into());
     let state = app.global::<Programs>().get_state();
     if state == 1 {
         rebuild(app);

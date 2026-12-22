@@ -44,8 +44,19 @@ pub fn init(app: &AppWindow) {
     g.on_choose_folder(move || {
         let Some(app) = w.upgrade() else { return };
         if let Some(dir) = sys::pick_folder(tx("Choose where to look for duplicates", "Elige dónde buscar duplicados")) {
-            app.global::<Dupes>().set_folder(dir.display().to_string().into());
-            with(|s| s.folder = dir);
+            let g = app.global::<Dupes>();
+            g.set_folder(dir.display().to_string().into());
+            let changed = with(|s| std::mem::replace(&mut s.folder, dir.clone()) != dir);
+            // The results on screen were of the other folder.
+            if changed && g.get_state() == 2 {
+                with(|s| {
+                    s.groups.clear();
+                    s.checked.clear();
+                });
+                rebuild(&app);
+                g.set_message("".into());
+                g.set_state(0);
+            }
         }
     });
     let w = app.as_weak();
@@ -129,8 +140,12 @@ fn scan(app: &AppWindow) {
         if p.phase.load(Ordering::Relaxed) == 0 {
             g.set_indeterminate(true);
             g.set_progress_text(
-                format!("{} {}", fmt::count(p.found.load(Ordering::Relaxed)), tx("files found…", "archivos encontrados…"))
-                    .into(),
+                fmt::counted(
+                    p.found.load(Ordering::Relaxed),
+                    tx("file found…", "archivo encontrado…"),
+                    tx("files found…", "archivos encontrados…"),
+                )
+                .into(),
             );
         } else {
             let (done, total) = (p.done.load(Ordering::Relaxed), p.total.load(Ordering::Relaxed).max(1));
@@ -187,7 +202,7 @@ fn rebuild(app: &AppWindow) {
                     group: gi as i32,
                     file: fi as i32,
                     title: name.into(),
-                    detail: format!("{dir}  ·  {} {}", tx("modified", "modificado"), fmt::date(f.modified)).into(),
+                    detail: format!("{dir}  ·  {} {}", tx("modified", "modificado"), fmt::show_date(&fmt::date(f.modified))).into(),
                     size: fmt::size(f.size).into(),
                     checked: s.checked[gi][fi],
                 });
@@ -196,9 +211,12 @@ fn rebuild(app: &AppWindow) {
         }
         let wasted: u64 = s.groups.iter().map(|g| g.wasted()).sum();
         let summary = format!(
-            "{} {} · {} {}",
-            fmt::count(s.groups.len() as u64),
-            tx("groups of duplicates", "grupos de duplicados"),
+            "{} · {} {}",
+            fmt::counted(
+                s.groups.len() as u64,
+                tx("group of duplicates", "grupo de duplicados"),
+                tx("groups of duplicates", "grupos de duplicados")
+            ),
             fmt::size(wasted),
             tx("can be freed", "se pueden liberar")
         );
@@ -226,7 +244,16 @@ fn set_selection_summary(app: &AppWindow, count: u64, bytes: u64) {
     let g = app.global::<Dupes>();
     g.set_selected_count(count as i32);
     g.set_selected_summary(
-        format!("{} {} · {}", fmt::count(count), tx("files selected", "archivos seleccionados"), fmt::size(bytes)).into(),
+        format!(
+            "{} · {}",
+            fmt::counted(
+                count,
+                tx("file selected", "archivo seleccionado"),
+                tx("files selected", "archivos seleccionados")
+            ),
+            fmt::size(bytes)
+        )
+        .into(),
     );
 }
 
@@ -333,6 +360,7 @@ fn delete_selected(app: &AppWindow) {
 }
 
 pub fn relocalize(app: &AppWindow) {
+    app.global::<Dupes>().set_message("".into());
     if app.global::<Dupes>().get_state() == 2 {
         rebuild(app);
     }
